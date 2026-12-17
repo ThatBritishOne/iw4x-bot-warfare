@@ -204,6 +204,14 @@ Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defen
 
 Benchmark before production deployment. Fixed-window limits do not guarantee frame-time bounds or fairness between bots. No adaptive load detection is included.
 
+### Performance presets and pathfinding diagnostics
+
+`bots_perf_preset` defaults to `0` (custom/legacy). `1` (performance) caps positive tactical budgets at six searches per second and samples up to four candidates per search. `2` (balanced) retains the configured budget and eight candidates. `3` (advanced) raises the standard budget of 12 to 24; other configured budgets are retained. A budget of zero still disables rate limiting. Presets do not alter skill or awareness quality.
+
+With `bots_perf_diag 1`, `BWPERF|astar` reports calls, empty paths, total heap pops (`nodes`) and maximum heap pops per search every 60 seconds. These are workload proxies, not CPU or frame timings. Counters are reset after each reporting interval; no per-search history is retained. Tactical search calculations and A* goal coordinates are reused within each synchronous search. No cross-search path cache is introduced because congestion and failed-edge penalties can change.
+
+Benchmark on a test server before enabling advanced settings. Compare identical maps, bot counts and game modes with diagnostics enabled for both runs. The performance preset can reduce tactical coverage; no measured CPU improvement or adaptive load detection is claimed.
+
 ## Telemetry and learning
 
 Telemetry is optional. The offline tools support Python 3.9+ on Windows and Linux without third-party packages.

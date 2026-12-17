@@ -2666,7 +2666,7 @@ combatSoundGoal()
 */
 combatCoverGoal( threat )
 {
-	limit = getdvarint( "bots_perf_tactical_budget" );
+	limit = maps\mp\bots\_bot::performanceTacticalLimit();
 	if ( limit > 0 && !maps\mp\bots\_bot::performancePermit( "tactical", limit ) )
 		return undefined;
 	if ( !level.waypoints.size )
@@ -2687,8 +2687,10 @@ combatCoverGoal( threat )
 	
 	best = undefined;
 	bestDist = 384 * 384;
+	threatDist = distancesquared( self.origin, threat );
 	start = randomint( children.size );
-	for ( i = 0; i < children.size && i < 8; i++ )
+	candidateLimit = maps\mp\bots\_bot::performanceCandidateLimit();
+	for ( i = 0; i < children.size && i < candidateLimit; i++ )
 	{
 		child = children[ ( start + i ) % children.size ];
 		if ( !isdefined( child ) || child < 0 || child >= level.waypoints.size )
@@ -2701,7 +2703,7 @@ combatCoverGoal( threat )
 			continue;
 		}
 		d = distancesquared( self.origin, pos );
-		if ( d < 64 * 64 || d >= bestDist || distancesquared( pos, threat ) < distancesquared( self.origin, threat ) )
+		if ( d < 64 * 64 || d >= bestDist || distancesquared( pos, threat ) < threatDist )
 		{
 			continue;
 		}
@@ -2733,7 +2735,7 @@ combatGrenadeAllowed( unseen )
 */
 combatFlankGoal( threat, weap )
 {
-	limit = getdvarint( "bots_perf_tactical_budget" );
+	limit = maps\mp\bots\_bot::performanceTacticalLimit();
 	if ( limit > 0 && !maps\mp\bots\_bot::performancePermit( "tactical", limit ) )
 		return undefined;
 	if ( !level.waypoints.size || weap == "none" )
@@ -2759,8 +2761,15 @@ combatFlankGoal( threat, weap )
 	direction = vectornormalize( direction );
 	best = undefined;
 	bestScore = -1;
+	natural = self combatNaturalEnabled();
+	danger = getdvarint( "bots_combat_danger_memory" );
+	spread = weaponclass( weap ) == "spread";
+	threatDist = distancesquared( self.origin, threat );
+	if ( natural )
+		preferred = self combatPreferredRange( weap );
 	start = randomint( children.size );
-	for ( i = 0; i < children.size && i < 8; i++ )
+	candidateLimit = maps\mp\bots\_bot::performanceCandidateLimit();
+	for ( i = 0; i < children.size && i < candidateLimit; i++ )
 	{
 		child = children[ ( start + i ) % children.size ];
 		if ( !isdefined( child ) || child < 0 || child >= level.waypoints.size )
@@ -2772,11 +2781,11 @@ combatFlankGoal( threat, weap )
 		{
 			continue;
 		}
-		if ( !self combatNaturalEnabled() && isdefined( self.bot.combat_flank_last ) && distancesquared( pos, self.bot.combat_flank_last ) < 64 * 64 )
+		if ( !natural && isdefined( self.bot.combat_flank_last ) && distancesquared( pos, self.bot.combat_flank_last ) < 64 * 64 )
 		{
 			continue;
 		}
-		if ( getdvarint( "bots_combat_danger_memory" ) && isdefined( self.bot.combat_danger_pos ) && gettime() - self.bot.combat_danger_time < 10000 && distancesquared( pos, self.bot.combat_danger_pos ) < 128 * 128 )
+		if ( danger && isdefined( self.bot.combat_danger_pos ) && gettime() - self.bot.combat_danger_time < 10000 && distancesquared( pos, self.bot.combat_danger_pos ) < 128 * 128 )
 		{
 			continue;
 		}
@@ -2792,7 +2801,7 @@ combatFlankGoal( threat, weap )
 		{
 			continue;
 		}
-		if ( weaponclass( weap ) == "spread" && distancesquared( pos, threat ) >= distancesquared( self.origin, threat ) )
+		if ( spread && distancesquared( pos, threat ) >= threatDist )
 		{
 			continue;
 		}
@@ -2801,9 +2810,8 @@ combatFlankGoal( threat, weap )
 			continue;
 		}
 		score = 1 - forward * forward;
-		if ( self combatNaturalEnabled() )
+		if ( natural )
 		{
-			preferred = self combatPreferredRange( weap );
 			error = abs( distance( pos, threat ) - preferred );
 			score -= error / ( preferred + error ) * 0.35;
 		}

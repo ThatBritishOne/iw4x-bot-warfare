@@ -2679,6 +2679,8 @@ getNearestWaypoint( pos )
 */
 AStarSearch( start, goal, team, greedy_path, failedEdges )
 {
+	diag = getdvarint( "bots_perf_diag" );
+	expanded = 0;
 	edgePenalty = getdvarint( "bots_nav_penalty_cost" );
 	if ( edgePenalty < 1 || edgePenalty > 50 )
 	{
@@ -2702,6 +2704,8 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 	
 	if ( !isdefined( startWp ) )
 	{
+		if ( diag )
+			performanceAStarRecord( expanded, true );
 		return [];
 	}
 	
@@ -2722,6 +2726,8 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 	
 	if ( !isdefined( goalWp ) )
 	{
+		if ( diag )
+			performanceAStarRecord( expanded, true );
 		return [];
 	}
 	
@@ -2738,9 +2744,11 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 	}
 	
 	
+	goalOrigin = level.waypoints[ goalWp ].origin;
+	hasFailures = isdefined( failedEdges ) && failedEdges.size > 0;
 	node = spawnstruct();
 	node.g = 0; // path dist so far
-	node.h = distancesquared( level.waypoints[ startWp ].origin, level.waypoints[ goalWp ].origin ); // herustic, distance to goal for path finding
+	node.h = distancesquared( level.waypoints[ startWp ].origin, goalOrigin ); // herustic, distance to goal for path finding
 	node.f = node.h + node.g; // combine path dist and heru, use reverse heap to sort the priority queue by this attru
 	node.index = startWp;
 	node.parent = undefined; // we are start, so we have no parent
@@ -2752,6 +2760,8 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 	// while the queue is not empty
 	while ( open.data.size )
 	{
+		if ( diag )
+			expanded++;
 		// pop bestnode from queue
 		bestNode = open.data[ 0 ];
 		open HeapRemove();
@@ -2784,6 +2794,8 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 				bestNode = bestNode.parent;
 			}
 			
+			if ( diag )
+				performanceAStarRecord( expanded, false );
 			return path;
 		}
 		
@@ -2822,7 +2834,7 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 			}
 			
 			// Temporarily discourage a directed edge that this bot failed to traverse.
-			if ( isdefined( failedEdges ) && isdefined( failedEdges[ bestNode.index + ":" + child ] ) )
+			if ( hasFailures && isdefined( failedEdges[ bestNode.index + ":" + child ] ) )
 			{
 				penalty += edgePenalty;
 			}
@@ -2867,7 +2879,7 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 			
 			node.parent = bestNode;
 			node.g = newg;
-			node.h = distancesquared( childWp.origin, level.waypoints[ goalWp ].origin );
+			node.h = distancesquared( childWp.origin, goalOrigin );
 			node.f = node.g + node.h;
 			node.index = child;
 			
@@ -2893,7 +2905,27 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 		closed[ bestNodeStr ] = bestNode;
 	}
 	
+	if ( diag )
+		performanceAStarRecord( expanded, true );
 	return [];
+}
+
+/* Aggregate only; no per-search logs or retained paths. */
+performanceAStarRecord( expanded, empty )
+{
+	if ( !isdefined( level.bw_perf_astar_count ) )
+	{
+		level.bw_perf_astar_count = 0;
+		level.bw_perf_astar_empty = 0;
+		level.bw_perf_astar_nodes = 0;
+		level.bw_perf_astar_max = 0;
+	}
+	level.bw_perf_astar_count++;
+	if ( empty )
+		level.bw_perf_astar_empty++;
+	level.bw_perf_astar_nodes += expanded;
+	if ( expanded > level.bw_perf_astar_max )
+		level.bw_perf_astar_max = expanded;
 }
 
 /*

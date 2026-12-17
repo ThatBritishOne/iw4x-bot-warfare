@@ -47,6 +47,11 @@ init()
 		setdvar( "bots_perf_tactical_budget", 12 );
 	}
 
+	if ( getdvar( "bots_perf_preset" ) == "" )
+	{
+		setdvar( "bots_perf_preset", 0 );
+	}
+
 	if ( getdvar( "bots_perf_diag" ) == "" )
 	{
 		setdvar( "bots_perf_diag", 0 );
@@ -1735,6 +1740,25 @@ telemetryLifeWatcher()
 	}
 }
 
+/* Presets affect optional tactical work only. */
+performanceTacticalLimit()
+{
+	limit = getdvarint( "bots_perf_tactical_budget" );
+	preset = getdvarint( "bots_perf_preset" );
+	if ( preset == 1 && limit > 6 )
+		return 6;
+	if ( preset == 3 && limit == 12 )
+		return 24;
+	return limit;
+}
+
+performanceCandidateLimit()
+{
+	if ( getdvarint( "bots_perf_preset" ) == 1 )
+		return 4;
+	return 8;
+}
+
 /* Shared fixed-window budgets. No waits or queued work in callback paths. */
 performancePermit( kind, limit )
 {
@@ -1771,6 +1795,15 @@ performanceReportLoop()
 	for ( ;; )
 	{
 		wait 60;
+		if ( isdefined( level.bw_perf_astar_count ) )
+		{
+			if ( getdvarint( "bots_perf_diag" ) )
+				println( "BWPERF|astar|calls=" + level.bw_perf_astar_count + "|empty=" + level.bw_perf_astar_empty + "|nodes=" + level.bw_perf_astar_nodes + "|max_nodes=" + level.bw_perf_astar_max );
+			level.bw_perf_astar_count = 0;
+			level.bw_perf_astar_empty = 0;
+			level.bw_perf_astar_nodes = 0;
+			level.bw_perf_astar_max = 0;
+		}
 		if ( !isdefined( level.bw_perf_total ) )
 			continue;
 		kinds = getarraykeys( level.bw_perf_total );
