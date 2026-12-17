@@ -29,7 +29,13 @@ def asset(root, m):
     root = Path(root)
     config = root / (m + '.json')
     if not config.exists():
-        return None
+        image = root / (m + '.png')
+        if not image.is_file():
+            return None
+        import struct
+        data = image.read_bytes()
+        w,h = struct.unpack_from('>II', data, 16)
+        return w,h,None,'data:image/png;base64,'+base64.b64encode(data).decode('ascii'),False
     c = json.loads(config.read_text())
     image = root / c['image']
     mime = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}[image.suffix.lower()]
@@ -40,7 +46,7 @@ def asset(root, m):
     if w <= 0 or h <= 0 or not all(map(math.isfinite, (a,b,d,e,f,g))) or abs(a*f-b*e) < 1e-12:
         raise ValueError('Invalid minimap calibration: ' + m)
     uri = 'data:' + mime + ';base64,' + base64.b64encode(image.read_bytes()).decode('ascii')
-    return w, h, (a,b,d,e,f,g), uri
+    return w, h, (a,b,d,e,f,g), uri, c.get("validated", False)
 
 
 def render(human, output, before=None, after=None, minimaps=None):
@@ -58,7 +64,8 @@ def render(human, output, before=None, after=None, minimaps=None):
         bottom, top = min(y for x,y in cells), max(y for x,y in cells)
         background = asset(minimaps,m)
         if background:
-            w,h,(a,b,d,e,f,g),uri = background
+            w,h,coefficients,uri,validated = background
+            a,b,d,e,f,g = coefficients or (0,0,0,0,0,0)
             transform = f'matrix({a*128} {e*128} {b*128} {f*128} {d} {g})'
             bg = f'<image href="{uri}" width="{w}" height="{h}"/>'
         else:
@@ -66,16 +73,16 @@ def render(human, output, before=None, after=None, minimaps=None):
             transform = f'matrix(1 0 0 -1 {-lo} {top+1})'
             bg = ''
         peak = max(v/sum(maps[m].values()) for maps,_ in sets.values() if maps.get(m) for v in maps[m].values())
-        parts.append(f'<div class="map-panel" data-map="{i}" {"hidden" if i else ""}><h2>{html.escape(m)}</h2><p>{"Calibrated minimap (operator supplied)" if background else "World-coordinate grid — no calibrated minimap installed"}</p><section>')
+        parts.append(f'<div class="map-panel" data-map="{i}" {"hidden" if i else ""}><h2>{html.escape(m)}</h2><p>{("Calibrated minimap" if background[4] else "Provisional calibration — verify waypoint alignment" if background[2] else "Calibration required — occupancy hidden") if background else "World-coordinate grid — no calibrated minimap installed"}</p><section>')
         rows=[]
         for label in ('Human','Before','After'):
             maps,stats = sets.get(label,({},{})); c=maps.get(m,{})
             parts.append(f'<article><h3>{label}</h3>')
             if not c:
-                parts.append('<p>No recorded data</p></article>'); rows.append((label,'—','—','—')); continue
+                parts.append((f'<svg viewBox="0 0 {w} {h}">{bg}</svg>' if bg else '')+'<p>No recorded data</p></article>'); rows.append((label,'—','—','—')); continue
             total=sum(c.values()); s=stats[m]
             parts.append(f'<svg viewBox="0 0 {w} {h}" xmlns="http://www.w3.org/2000/svg">{bg}<g class="heat" opacity=".85" transform="{transform}">')
-            for (x,y),v in c.items():
+            for (x,y),v in (c.items() if not background or background[2] else []):
                 opacity=(v/total/peak)**.5
                 parts.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#f59e0b" opacity="{opacity:.3f}"><title>{v/1000:.2f} observed seconds</title></rect>')
             parts.append('</g></svg></article>')
