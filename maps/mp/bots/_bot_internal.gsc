@@ -128,6 +128,7 @@ connected()
 	self.bot.adaptive_cursor = 0;
 	self.bot.adaptive_last_death = -30000;
 	self.bot.adaptive_streak = 0;
+	self.bot.adaptive_last_kill = -30000;
 	
 	self resetBotVars();
 	
@@ -196,7 +197,7 @@ applyPersOnGameEnd()
 */
 onKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc, timeOffset, deathAnimDuration )
 {
-	if ( !getdvarint( "bots_adaptive_tactics" ) || !isdefined( self.bot ) || !isdefined( self.bot.adaptive_deaths ) )
+	if ( ( !getdvarint( "bots_adaptive_tactics" ) && !getdvarint( "bots_adaptive_behavior" ) ) || !isdefined( self.bot ) || !isdefined( self.bot.adaptive_deaths ) )
 		return;
 	if ( !isdefined( eAttacker ) || !isplayer( eAttacker ) || eAttacker == self )
 		return;
@@ -2811,6 +2812,9 @@ combatFlankGoal( threat, weap )
 	natural = self combatNaturalEnabled();
 	danger = getdvarint( "bots_combat_danger_memory" );
 	adaptive = getdvarint( "bots_adaptive_tactics" );
+	teamDanger = undefined;
+	if ( getdvarint( "bots_team_tactics" ) && level.teambased && isdefined( level.bw_team_danger ) && isdefined( self.team ) )
+		teamDanger = level.bw_team_danger[ self.team ];
 	now = gettime();
 	spread = weaponclass( weap ) == "spread";
 	threatDist = distancesquared( self.origin, threat );
@@ -2866,6 +2870,8 @@ combatFlankGoal( threat, weap )
 		}
 		if ( adaptive && self adaptiveDanger( pos, now ) )
 			score -= 0.25;
+		if ( isdefined( teamDanger ) && now - teamDanger.time < 15000 && distancesquared( pos, teamDanger.pos ) < 192 * 192 )
+			score -= 0.15;
 		if ( score > bestScore )
 		{
 			bestScore = score;

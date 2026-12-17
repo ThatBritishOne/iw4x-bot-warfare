@@ -3773,7 +3773,7 @@ personalityChance( action, base )
 {
 	if ( !getdvarint( "bots_personality" ) || !isdefined( self.bot_pers.personality ) )
 	{
-		return base;
+		return self adaptiveBehaviorChance( action, base );
 	}
 	if ( base <= 0 || base >= 100 )
 	{
@@ -3883,7 +3883,7 @@ personalityChance( action, base )
 			}
 			break;
 	}
-	return int( clamp( base * factor / 100.0, 0, 100 ) );
+	return self adaptiveBehaviorChance( action, int( clamp( base * factor / 100.0, 0, 100 ) ) );
 }
 
 /*
@@ -3959,4 +3959,28 @@ loadLearnedCombat( mapname )
 		profiles[ parts[ 0 ] ] = value;
 	}
 	level.learnedCombat = profiles;
+}
+
+
+/*
+	Temporary encounter bias; never changes aim or skill.
+*/
+adaptiveBehaviorChance( action, base )
+{
+	if ( base <= 0 || base >= 100 || !getdvarint( "bots_adaptive_behavior" ) || !isdefined( self.bot.adaptive_last_death ) || !isdefined( self.bot.adaptive_last_kill ) )
+		return base;
+	now = gettime();
+	factor = 100;
+	if ( now - self.bot.adaptive_last_death < 30000 && self.bot.adaptive_streak >= 2 && self.bot.adaptive_last_death >= self.bot.adaptive_last_kill )
+	{
+		if ( action == "sprint" ) factor = 85;
+		else if ( action == "crouch" ) factor = 115;
+		else if ( action == "camp" ) factor = 85;
+	}
+	else if ( now - self.bot.adaptive_last_kill < 15000 && self.bot.adaptive_last_kill > self.bot.adaptive_last_death )
+	{
+		if ( action == "sprint" ) factor = 110;
+		else if ( action == "camp" ) factor = 90;
+	}
+	return int( clamp( base * factor / 100.0, 0, 100 ) );
 }

@@ -195,6 +195,15 @@ Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defen
 
 `bots_adaptive_tactics` (default 0) enables temporary personal memory of enemy-player deaths. Each bot retains at most four death locations across respawns; entries expire for decision purposes after 30 seconds. Flank candidates within 128 units of a recent death receive a 0.25 score penalty, not a hard exclusion. After two or more enemy-player deaths separated by at most 30 seconds, the existing retreat health threshold increases by up to 10 (capped at 45 unless already higher) for 30 seconds after the last death. Existing retreat and flank switches, objective safeguards and search budgets still apply. No additional threads, traces, waypoint searches or disk writes are introduced. Memory is local to the bot entity and is not persisted to disk. Death locations are risk proxies, not confirmed failed tactics. Runtime validation required.
 
+### Adaptive encounter behaviour and team awareness
+
+| DVAR | Default | Description |
+| --- | --- | --- |
+| `bots_adaptive_behavior` | 0 | Temporary movement probability biases following enemy kills or repeated deaths. |
+| `bots_team_tactics` | 0 | Penalise flank candidates near the latest friendly bot death in team modes. Requires flanking. |
+
+Encounter biases expire after 15 seconds for kills and 30 seconds for deaths. Team memory holds one location per team for 15 seconds; it does not share enemy positions or aim targets. Neither feature adds threads, traces or waypoint searches. These are heuristics, not reinforcement learning. Runtime testing is required.
+
 ## Performance
 
 ### Bounded tactical searches and combat events
@@ -307,6 +316,10 @@ VicRattlehead
 Boxhead78
 
 IKennyAgain
+
+## Release validation
+
+See [performance and stability testing](tools/performance/TESTING.md). The portable `tools/performance/report.py` summarises diagnostic counters from captured logs. Live compilation, benchmarks and soak tests remain release gates.
 
 ## Changelog
 

@@ -47,6 +47,11 @@ init()
 		setdvar( "bots_perf_tactical_budget", 12 );
 	}
 
+	if ( getdvar( "bots_adaptive_behavior" ) == "" )
+		setdvar( "bots_adaptive_behavior", 0 );
+	if ( getdvar( "bots_team_tactics" ) == "" )
+		setdvar( "bots_team_tactics", 0 );
+
 	if ( getdvar( "bots_adaptive_tactics" ) == "" )
 	{
 		setdvar( "bots_adaptive_tactics", 0 );
@@ -611,6 +616,23 @@ onPlayerKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sH
 {
 	if ( getdvarint( "bots_telemetry_events" ) && getdvarint( "bots_telemetry" ) )
 		self telemetryCombatEvent( eAttacker, iDamage, "death" );
+
+	if ( isdefined( eAttacker ) && isplayer( eAttacker ) && eAttacker != self && ( !level.teambased || ( isdefined( self.team ) && isdefined( eAttacker.team ) && self.team != eAttacker.team ) ) )
+	{
+		if ( getdvarint( "bots_adaptive_behavior" ) && eAttacker is_bot() && isdefined( eAttacker.bot ) )
+		{
+			eAttacker.bot.adaptive_last_kill = gettime();
+		}
+		if ( getdvarint( "bots_team_tactics" ) && level.teambased && self is_bot() && ( self.team == "axis" || self.team == "allies" ) )
+		{
+			if ( !isdefined( level.bw_team_danger ) )
+				level.bw_team_danger = [];
+			entry = spawnstruct();
+			entry.pos = self.origin;
+			entry.time = gettime();
+			level.bw_team_danger[ self.team ] = entry;
+		}
+	}
 
 	if ( self is_bot() )
 	{
