@@ -845,23 +845,11 @@ chooseRandomAttachmentComboForGun( gun )
 */
 chooseRandomTactical()
 {
-	tacts = strtok( "flash_grenade,smoke_grenade,concussion_grenade", "," );
-	reasonable = getdvarint( "bots_loadout_reasonable" );
-	
-	while ( true )
-	{
-		tact = random( tacts );
-		
-		if ( reasonable )
-		{
-			if ( tact == "smoke_grenade" )
-			{
-				continue;
-			}
-		}
-		
-		return tact;
-	}
+	if ( getdvarint( "bots_loadout_reasonable" ) )
+		tacts = strtok( "flash_grenade,concussion_grenade", "," );
+	else
+		tacts = strtok( "flash_grenade,smoke_grenade,concussion_grenade", "," );
+	return random( tacts );
 }
 
 /*

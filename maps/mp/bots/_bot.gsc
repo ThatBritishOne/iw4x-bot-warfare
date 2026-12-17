@@ -32,6 +32,10 @@ init()
 		println( "FATAL: NO BUILT-INS FOR BOTS" );
 	}
 	
+	if ( getdvar( "bots_main_diag" ) == "" )
+		setdvar( "bots_main_diag", 0 );
+	BotDiag( "MAPINIT", "map=" + getdvar( "mapname" ) + ";gametype=" + getdvar( "g_gametype" ) );
+
 	if ( getdvar( "bots_telemetry_events" ) == "" )
 	{
 		setdvar( "bots_telemetry_events", 0 );
@@ -454,6 +458,7 @@ init()
 	level thread onPlayerChat();
 	level thread telemetryLoop();
 	level thread performanceReportLoop();
+	level thread BotDiagWatchdog();
 	
 	array_thread( getentarray( "misc_turret", "classname" ), ::turret_monitoruse_watcher );
 }
@@ -1700,7 +1705,7 @@ telemetryLoop()
 		if ( !level.bw_telemetry_active )
 		{
 			level.bw_telemetry_active = true;
-			println( "BWTELEMETRY|2|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
+			BotBuiltinPrintConsole( "BWTELEMETRY|2|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
 		}
 
 		interval = getdvarint( "bots_telemetry_ms" );
@@ -1753,7 +1758,7 @@ telemetrySample()
 	ground = 0;
 	if ( self isonground() )
 		ground = 1;
-	println( "BWTELEMETRY|2|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health );
+	BotBuiltinPrintConsole( "BWTELEMETRY|2|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health );
 }
 
 telemetryLifeWatcher()
@@ -1825,7 +1830,7 @@ performanceReportLoop()
 		if ( isdefined( level.bw_perf_astar_count ) )
 		{
 			if ( getdvarint( "bots_perf_diag" ) )
-				println( "BWPERF|astar|calls=" + level.bw_perf_astar_count + "|empty=" + level.bw_perf_astar_empty + "|nodes=" + level.bw_perf_astar_nodes + "|max_nodes=" + level.bw_perf_astar_max );
+				BotBuiltinPrintConsole( "BWPERF|astar|calls=" + level.bw_perf_astar_count + "|empty=" + level.bw_perf_astar_empty + "|nodes=" + level.bw_perf_astar_nodes + "|max_nodes=" + level.bw_perf_astar_max );
 			level.bw_perf_astar_count = 0;
 			level.bw_perf_astar_empty = 0;
 			level.bw_perf_astar_nodes = 0;
@@ -1838,7 +1843,7 @@ performanceReportLoop()
 		{
 			kind = kinds[ i ];
 			if ( getdvarint( "bots_perf_diag" ) )
-				println( "BWPERF|" + kind + "|allowed=" + level.bw_perf_total[ kind ] + "|dropped=" + level.bw_perf_dropped[ kind ] );
+				BotBuiltinPrintConsole( "BWPERF|" + kind + "|allowed=" + level.bw_perf_total[ kind ] + "|dropped=" + level.bw_perf_dropped[ kind ] );
 			level.bw_perf_total[ kind ] = 0;
 			level.bw_perf_dropped[ kind ] = 0;
 		}
@@ -1862,5 +1867,5 @@ telemetryCombatEvent( attacker, damage, kind )
 		limit = 64;
 	if ( !performancePermit( "events", limit ) )
 		return;
-	println( "BWEVENT|1|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) + "|" + gettime() + "|" + kind + "|" + attacker.bw_telemetry_id + "|" + self.bw_telemetry_id + "|" + damage + "|" + int( distance( attacker.origin, self.origin ) ) );
+	BotBuiltinPrintConsole( "BWEVENT|1|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) + "|" + gettime() + "|" + kind + "|" + attacker.bw_telemetry_id + "|" + self.bw_telemetry_id + "|" + damage + "|" + int( distance( attacker.origin, self.origin ) ) );
 }

@@ -2757,11 +2757,18 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 	openset[ node.index + "" ] = node;
 	open HeapInsert( node );
 	
-	// while the queue is not empty
+	expansionLimit = level.waypoints.size * 8 + 1000;
+	// Bound non-yielding searches even when diagnostics are disabled.
 	while ( open.data.size )
 	{
-		if ( diag )
-			expanded++;
+		if ( expanded >= expansionLimit )
+		{
+			BotDiag( "ASTARFAIL", "reason=expansions;map=" + getdvar( "mapname" ) );
+			if ( diag )
+				performanceAStarRecord( expanded, true );
+			return [];
+		}
+		expanded++;
 		// pop bestnode from queue
 		bestNode = open.data[ 0 ];
 		open HeapRemove();
@@ -2776,24 +2783,28 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 			
 			while ( isdefined( bestNode ) )
 			{
-				bestNodeStr = bestNode.index + "";
-				
-				if ( isdefined( team ) && isdefined( level.waypointusage ) )
+				if ( path.size >= level.waypoints.size )
 				{
-					if ( !isdefined( level.waypointusage[ team ][ bestNodeStr ] ) )
-					{
-						level.waypointusage[ team ][ bestNodeStr ] = 0;
-					}
-					
-					level.waypointusage[ team ][ bestNodeStr ]++;
+					BotDiag( "ASTARFAIL", "reason=parentchain;map=" + getdvar( "mapname" ) );
+					if ( diag )
+						performanceAStarRecord( expanded, true );
+					return [];
 				}
-				
-				// construct path
 				path[ path.size ] = bestNode.index;
-				
 				bestNode = bestNode.parent;
 			}
-			
+			// Only account for a path after successful reconstruction.
+			if ( isdefined( team ) && isdefined( level.waypointusage ) )
+			{
+				for ( j = 0; j < path.size; j++ )
+				{
+					key = path[ j ] + "";
+					if ( !isdefined( level.waypointusage[ team ][ key ] ) )
+						level.waypointusage[ team ][ key ] = 0;
+					level.waypointusage[ team ][ key ]++;
+				}
+			}
+
 			if ( diag )
 				performanceAStarRecord( expanded, false );
 			return path;
@@ -3983,4 +3994,55 @@ adaptiveBehaviorChance( action, base )
 		else if ( action == "camp" ) factor = 90;
 	}
 	return int( clamp( base * factor / 100.0, 0, 100 ) );
+}
+
+/* Optional console-only stability diagnostics. */
+BotDiag( category, fields )
+{
+	if ( !getdvarint( "bots_main_diag" ) )
+		return;
+	if ( !isdefined( level.bots_diag_seq ) )
+		level.bots_diag_seq = 0;
+	level.bots_diag_seq++;
+	BotBuiltinPrintConsole( "BWDIAG|" + level.bots_diag_seq + "|" + gettime() + "|" + category + "|" + fields );
+}
+
+BotDiagWatchdog()
+{
+	while ( !isdefined( level.players ) )
+		wait 0.05;
+	last = gettime();
+	ticks = 0;
+	for ( ;; )
+	{
+		wait 5;
+		now = gettime();
+		drift = now - last - 5000;
+		last = now;
+		if ( !getdvarint( "bots_main_diag" ) )
+			continue;
+		ticks++;
+		BotDiag( "HB", "tick=" + ticks + ";driftms=" + drift + ";players=" + level.players.size );
+		if ( drift >= 250 )
+			BotDiag( "STALL", "driftms=" + drift );
+		if ( ticks % 12 == 0 )
+			BotDiagCensus();
+	}
+}
+
+BotDiagCensus()
+{
+	bots = 0;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isdefined( level.players[ i ] ) && level.players[ i ] is_bot() )
+			bots++;
+	}
+	tracked = 0;
+	if ( isdefined( level.bots ) )
+		tracked = level.bots.size;
+	waypoints = 0;
+	if ( isdefined( level.waypoints ) )
+		waypoints = level.waypoints.size;
+	BotDiag( "CENSUS", "when=periodic;map=" + getdvar( "mapname" ) + ";players=" + level.players.size + ";humans=" + ( level.players.size - bots ) + ";bots=" + bots + ";tracked=" + tracked + ";waypoints=" + waypoints );
 }

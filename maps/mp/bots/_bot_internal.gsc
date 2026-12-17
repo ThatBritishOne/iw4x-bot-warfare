@@ -117,7 +117,7 @@ connected()
 	}
 	if ( getdvarint( "bots_personality" ) && getdvarint( "bots_personality_diag" ) )
 	{
-		println( "BWPERSONALITY|assigned|profile=" + self personalityName() + ";map=" + getdvar( "mapname" ) );
+		BotBuiltinPrintConsole( "BWPERSONALITY|assigned|profile=" + self personalityName() + ";map=" + getdvar( "mapname" ) );
 	}
 
 	s.unlocks = self.pers[ "bots" ][ "unlocks" ];
@@ -276,7 +276,8 @@ resetBotVars()
 	self.bot.next_wp = -1;
 	self.bot.second_next_wp = -1;
 	self.bot.towards_goal = undefined;
-	self.bot.astar = [];
+	self notify( "cleanup_astar" );
+	self releaseAStar();
 	self.bot.failed_edges = [];
 	self.bot.failed_edge_cursor = 0;
 	self.bot.walk_edge_from = -1;
@@ -2818,6 +2819,7 @@ combatFlankGoal( threat, weap )
 	now = gettime();
 	spread = weaponclass( weap ) == "spread";
 	threatDist = distancesquared( self.origin, threat );
+	preferred = 512;
 	if ( natural )
 		preferred = self combatPreferredRange( weap );
 	start = randomint( children.size );
@@ -2888,7 +2890,7 @@ combatDiag( action )
 {
 	if ( getdvarint( "bots_combat_diag" ) )
 	{
-		println( "BWCOMBAT|" + action + "|map=" + getdvar( "mapname" ) + ";time=" + gettime() );
+		BotBuiltinPrintConsole( "BWCOMBAT|" + action + "|map=" + getdvar( "mapname" ) + ";time=" + gettime() );
 	}
 }
 
@@ -3184,14 +3186,22 @@ watchOnGoal( goal, dis )
 /*
 	Cleans up the astar nodes when the goal is killed.
 */
-cleanUpAStar( team )
+cleanUpAStar()
 {
-	self waittill_any( "death", "disconnect", "kill_goal" );
-	
-	for ( i = self.bot.astar.size - 1; i >= 0; i-- )
+	self endon( "cleanup_astar" );
+	self waittill_any( "death", "disconnect", "kill_goal", "goal_internal", "finished_goal" );
+	self releaseAStar();
+}
+
+releaseAStar()
+{
+	if ( isdefined( self.bot.astar ) && isdefined( self.bot.astar_team ) )
 	{
-		RemoveWaypointUsage( self.bot.astar[ i ], team );
+		for ( i = self.bot.astar.size - 1; i >= 0; i-- )
+			RemoveWaypointUsage( self.bot.astar[ i ], self.bot.astar_team );
 	}
+	self.bot.astar = [];
+	self.bot.astar_team = undefined;
 }
 
 /*
@@ -3216,11 +3226,14 @@ initAStar( goal )
 			activeFailures[ edge.from + ":" + edge.to ] = true;
 		}
 	}
+	self notify( "cleanup_astar" );
+	self releaseAStar();
 	self.bot.astar = AStarSearch( self.origin, goal, team, self.bot.greedy_path, activeFailures );
+	self.bot.astar_team = team;
 	
 	if ( isdefined( team ) )
 	{
-		self thread cleanUpAStar( team );
+		self thread cleanUpAStar();
 	}
 	
 	return self.bot.astar.size - 1;
@@ -3233,9 +3246,9 @@ removeAStar()
 {
 	remove = self.bot.astar.size - 1;
 	
-	if ( level.teambased )
+	if ( isdefined( self.bot.astar_team ) )
 	{
-		RemoveWaypointUsage( self.bot.astar[ remove ], self.team );
+		RemoveWaypointUsage( self.bot.astar[ remove ], self.bot.astar_team );
 	}
 	
 	self.bot.astar[ remove ] = undefined;
@@ -3542,7 +3555,7 @@ rememberFailedEdge( from, to )
 	self.bot.failed_edges[ slot ] = edge;
 	if ( getdvarint( "bots_nav_diag" ) )
 	{
-		println( "BWNAV|failed_edge|map=" + getdvar( "mapname" ) + ";from=" + from + ";to=" + to + ";time=" + now );
+		BotBuiltinPrintConsole( "BWNAV|failed_edge|map=" + getdvar( "mapname" ) + ";from=" + from + ";to=" + to + ";time=" + now );
 	}
 }
 

@@ -400,3 +400,11 @@ Fork maintained by [ThatBritishOne](https://github.com/ThatBritishOne). Original
 
 Feel free to use code, host on other sites, host on servers, mod it and merge mods with it, just give credit where credit is due!
 	-INeedGames/INeedBot(s) @ ineedbots@outlook.com
+
+### Stability diagnostics and navigation safeguards
+
+`bots_main_diag` defaults to `0`. Set it to `1` for console-only `BWDIAG` map initialization, five-second heartbeat, stall warnings and periodic population census. This implementation does not write separate diagnostic files; `bots_main_diag_file` is not used. All new combat, navigation, personality, performance and telemetry records use the registered console builtin rather than developer-script printing.
+
+A* searches and parent reconstruction are bounded regardless of diagnostic settings. Waypoint usage is released on path replacement and cleanup, using the team that originally reserved the path. Tactical grenade selection uses a filtered pool instead of an unbounded rejection loop.
+
+These changes require in-game validation, including death, disconnect, team change, repeated path replacement and map rotation. Existing server settings and waypoint files are not changed.
