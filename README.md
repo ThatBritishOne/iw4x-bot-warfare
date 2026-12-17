@@ -349,3 +349,15 @@ Re-run analyze.py, train.py and deploy.py on existing telemetry. The model recor
 ### Observed combat outcomes
 
 The existing analysis and training commands now include weapon-class and stance/movement groups for consecutive firing observations. Only same-life intervals within the configured observation gap are used. Groups with at least 100 intervals are included in models. Health loss is a net sampled health change, not confirmed damage; deaths, healing between samples, opponent distance and damage dealt cannot be inferred reliably. Movement is displacement, not retreat intent. These statistics are diagnostic only and do not alter live bots. Existing retention limits apply; no additional raw logs are created.
+
+
+### Bounded combat events and tactical search diagnostics
+
+- `bots_telemetry_events` (default 0): requires `bots_telemetry 1`. Logs human-versus-human damage/death callback observations after both players have a sample ID.
+- `bots_telemetry_event_limit` (default 32, clamped 1–64): shared event allowance per one-second window. Excess events are dropped, never queued.
+- `bots_perf_tactical_budget` (default 12): shared cover/flank search allowance per one-second window; 0 disables the limit. Denied searches return no goal and existing fallback logic applies.
+- `bots_perf_diag` (default 0): emits `BWPERF` allowed/dropped counters every 60 seconds. These are counts, not CPU timings.
+
+`BWEVENT|1|map|gametype|time_ms|damage_or_death|attacker_id|victim_id|callback_damage|distance` records are separate from sample telemetry. Damage is the callback argument, not verified applied damage; death records may overlap damage records. Distance is between player origins, not projectile travel distance. Events are lossy and not yet consumed by the training pipeline. Existing archive cleanup does not manage source console logs; configure log rotation on your host. No persistent identifiers are added. Enable only with appropriate player notice.
+
+Benchmark before production deployment. Fixed-window limits do not guarantee frame-time bounds or fairness between bots. No adaptive load detection is included.

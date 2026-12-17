@@ -2666,6 +2666,9 @@ combatSoundGoal()
 */
 combatCoverGoal( threat )
 {
+	limit = getdvarint( "bots_perf_tactical_budget" );
+	if ( limit > 0 && !maps\mp\bots\_bot::performancePermit( "tactical", limit ) )
+		return undefined;
 	if ( !level.waypoints.size )
 	{
 		return undefined;
@@ -2730,6 +2733,9 @@ combatGrenadeAllowed( unseen )
 */
 combatFlankGoal( threat, weap )
 {
+	limit = getdvarint( "bots_perf_tactical_budget" );
+	if ( limit > 0 && !maps\mp\bots\_bot::performancePermit( "tactical", limit ) )
+		return undefined;
 	if ( !level.waypoints.size || weap == "none" )
 	{
 		return undefined;

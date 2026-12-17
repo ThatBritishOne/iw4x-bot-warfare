@@ -32,6 +32,26 @@ init()
 		println( "FATAL: NO BUILT-INS FOR BOTS" );
 	}
 	
+	if ( getdvar( "bots_telemetry_events" ) == "" )
+	{
+		setdvar( "bots_telemetry_events", 0 );
+	}
+
+	if ( getdvar( "bots_telemetry_event_limit" ) == "" )
+	{
+		setdvar( "bots_telemetry_event_limit", 32 );
+	}
+
+	if ( getdvar( "bots_perf_tactical_budget" ) == "" )
+	{
+		setdvar( "bots_perf_tactical_budget", 12 );
+	}
+
+	if ( getdvar( "bots_perf_diag" ) == "" )
+	{
+		setdvar( "bots_perf_diag", 0 );
+	}
+
 	if ( getdvar( "bots_telemetry" ) == "" )
 	{
 		setdvar( "bots_telemetry", 0 );
@@ -418,6 +438,7 @@ init()
 	level thread handleBots();
 	level thread onPlayerChat();
 	level thread telemetryLoop();
+	level thread performanceReportLoop();
 	
 	array_thread( getentarray( "misc_turret", "classname" ), ::turret_monitoruse_watcher );
 }
@@ -561,6 +582,9 @@ handleBots()
 */
 onPlayerDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc, timeOffset )
 {
+	if ( getdvarint( "bots_telemetry_events" ) && getdvarint( "bots_telemetry" ) )
+		self telemetryCombatEvent( eAttacker, iDamage, "damage" );
+
 	if ( self is_bot() )
 	{
 		self maps\mp\bots\_bot_internal::onDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc, timeOffset );
@@ -575,6 +599,9 @@ onPlayerDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon,
 */
 onPlayerKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc, timeOffset, deathAnimDuration )
 {
+	if ( getdvarint( "bots_telemetry_events" ) && getdvarint( "bots_telemetry" ) )
+		self telemetryCombatEvent( eAttacker, iDamage, "death" );
+
 	if ( self is_bot() )
 	{
 		self maps\mp\bots\_bot_internal::onKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc, timeOffset, deathAnimDuration );
@@ -1706,4 +1733,74 @@ telemetryLifeWatcher()
 		self waittill( "spawned_player" );
 		self.bw_telemetry_life++;
 	}
+}
+
+/* Shared fixed-window budgets. No waits or queued work in callback paths. */
+performancePermit( kind, limit )
+{
+	if ( !isdefined( level.bw_perf_window ) )
+		level.bw_perf_window = [];
+	if ( !isdefined( level.bw_perf_used ) )
+		level.bw_perf_used = [];
+	if ( !isdefined( level.bw_perf_dropped ) )
+		level.bw_perf_dropped = [];
+	if ( !isdefined( level.bw_perf_total ) )
+		level.bw_perf_total = [];
+	now = gettime();
+	if ( !isdefined( level.bw_perf_window[ kind ] ) || now - level.bw_perf_window[ kind ] >= 1000 )
+	{
+		level.bw_perf_window[ kind ] = now;
+		level.bw_perf_used[ kind ] = 0;
+	}
+	if ( !isdefined( level.bw_perf_total[ kind ] ) )
+		level.bw_perf_total[ kind ] = 0;
+	if ( !isdefined( level.bw_perf_dropped[ kind ] ) )
+		level.bw_perf_dropped[ kind ] = 0;
+	if ( limit > 0 && level.bw_perf_used[ kind ] >= limit )
+	{
+		level.bw_perf_dropped[ kind ]++;
+		return false;
+	}
+	level.bw_perf_used[ kind ]++;
+	level.bw_perf_total[ kind ]++;
+	return true;
+}
+
+performanceReportLoop()
+{
+	for ( ;; )
+	{
+		wait 60;
+		if ( !isdefined( level.bw_perf_total ) )
+			continue;
+		kinds = getarraykeys( level.bw_perf_total );
+		for ( i = 0; i < kinds.size; i++ )
+		{
+			kind = kinds[ i ];
+			if ( getdvarint( "bots_perf_diag" ) )
+				println( "BWPERF|" + kind + "|allowed=" + level.bw_perf_total[ kind ] + "|dropped=" + level.bw_perf_dropped[ kind ] );
+			level.bw_perf_total[ kind ] = 0;
+			level.bw_perf_dropped[ kind ] = 0;
+		}
+	}
+}
+
+telemetryCombatEvent( attacker, damage, kind )
+{
+	if ( !isdefined( level.bw_telemetry_active ) || !level.bw_telemetry_active || damage <= 0 )
+		return;
+	if ( !isdefined( attacker ) || !isplayer( attacker ) || attacker == self )
+		return;
+	if ( self is_bot() || attacker is_bot() )
+		return;
+	if ( !isdefined( self.bw_telemetry_id ) || !isdefined( attacker.bw_telemetry_id ) )
+		return;
+	limit = getdvarint( "bots_telemetry_event_limit" );
+	if ( limit < 1 )
+		limit = 1;
+	if ( limit > 64 )
+		limit = 64;
+	if ( !performancePermit( "events", limit ) )
+		return;
+	println( "BWEVENT|1|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) + "|" + gettime() + "|" + kind + "|" + attacker.bw_telemetry_id + "|" + self.bw_telemetry_id + "|" + damage + "|" + int( distance( attacker.origin, self.origin ) ) );
 }
