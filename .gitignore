@@ -1,6 +1,75 @@
+# Archives
 *.zip
+*.tar
+*.tar.gz
+*.gz
+*.7z
+
+# Game logs and generated files
 *.log
 *.stat
 logs/
 demos/
 missingasset.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Machine learning datasets
+/dataset/
+/datasets/
+/snapshot/
+/archives/
+/training_data/
+/baseline/
+/learned/
+/bw-learning/
+
+# Trained models and checkpoints
+/models/
+/checkpoints/
+/runs/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# Generated analytics
+/analytics/
+/reports/
+/analytics.html
+/comparison.html
+/bw-analytics.html
+
+# Local game assets
+/minimaps/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE and editor files
+.idea/
+.vscode/
+.vs/
+*.swp
+*.swo
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+*.old
