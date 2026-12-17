@@ -321,3 +321,15 @@ waypoint graphs are excluded from route analysis. The output report is overwritt
 atomically on each run, so repeated analysis does not accumulate report files.
 Existing archive retention remains managed by the telemetry pipeline. Run analysis
 when the collector is idle to avoid concurrent archive deletion.
+
+### Offline statistical training
+
+After generating an analysis report, run:
+
+```sh
+python tools/telemetry/train.py report.json scriptdata/waypoints models
+```
+
+Requires Python 3.9+ and no external dependencies. Windows and Linux use the same arguments. Models contain aggregate stance, weapon usage, movement speed, firing rates and smoothed directed waypoint transition probabilities per map and game mode. Route distributions require 20 observed departures per node; profiles require 500 samples by default. Graph SHA-256 identifies the waypoint file used for training. These are offline statistics, not yet consumed by GSC. Weapon usage is marginal, not weapon-conditioned behaviour.
+
+Options: `--min-samples`, `--min-transitions`, `--keep` (default 5), `--max-mib` (default 64). Use a dedicated model directory. Successful publication atomically writes a versioned JSON model and prunes older matching model files. Insufficient data leaves existing models unchanged. A stale `.train.lock` after an interrupted process must be removed manually after verifying no trainer is running. Source reports and logs are never deleted by this tool. Do not train concurrently with waypoint editing.
