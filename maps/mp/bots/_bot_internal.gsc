@@ -228,6 +228,9 @@ resetBotVars()
 	self.bot.sprintendtime = -1;
 	self.bot.combat_reload_time = -5000;
 	self.bot.combat_cover_time = -5000;
+	self.bot.combat_flank_time = -6000;
+	self.bot.combat_flank_last = undefined;
+	self.bot.combat_nade_time = -8000;
 	self.bot.isreloading = false;
 	self.bot.issprinting = false;
 	self.bot.isfragging = false;
@@ -2075,8 +2078,9 @@ aim_loop()
 						{
 							nade = self getValidGrenade();
 							
-							if ( isdefined( nade ) && rand <= self.bot_pers.behavior.nade && bullettracepassed( eyePos, eyePos + ( 0, 0, 75 ), false, self ) && bullettracepassed( last_pos, last_pos + ( 0, 0, 100 ), false, target ) && dist > level.bots_mingrenadedistance && dist < level.bots_maxgrenadedistance )
+							if ( isdefined( nade ) && self combatGrenadeAllowed( no_trace_time ) && rand <= self.bot_pers.behavior.nade && bullettracepassed( eyePos, eyePos + ( 0, 0, 75 ), false, self ) && bullettracepassed( last_pos, last_pos + ( 0, 0, 100 ), false, target ) && dist > level.bots_mingrenadedistance && dist < level.bots_maxgrenadedistance )
 							{
+								self.bot.combat_nade_time = gettime();
 								time = 0.5;
 								
 								if ( nade == "frag_grenade_mp" )
@@ -2595,6 +2599,90 @@ combatCoverGoal( threat )
 }
 
 /*
+	Limit pursuit grenades to recent observations and space out attempts.
+*/
+combatGrenadeAllowed( unseen )
+{
+	if ( !getdvarint( "bots_combat_nade" ) )
+	{
+		return true;
+	}
+	return unseen <= 3000 && gettime() - self.bot.combat_nade_time >= 8000 && !self.bot.prio_objective;
+}
+
+/*
+	Choose a lateral approach using only a recent remembered position.
+	Sample adjacent waypoints and avoid repeating the last chosen approach.
+*/
+combatFlankGoal( threat, weap )
+{
+	if ( !level.waypoints.size || weap == "none" )
+	{
+		return undefined;
+	}
+	wp = getNearestWaypoint( self.origin );
+	if ( !isdefined( wp ) || wp < 0 || wp >= level.waypoints.size )
+	{
+		return undefined;
+	}
+	children = level.waypoints[ wp ].children;
+	if ( !isdefined( children ) || !children.size )
+	{
+		return undefined;
+	}
+	direction = threat - self.origin;
+	direction = ( direction[ 0 ], direction[ 1 ], 0 );
+	if ( lengthsquared( direction ) < 128 * 128 )
+	{
+		return undefined;
+	}
+	direction = vectornormalize( direction );
+	best = undefined;
+	bestScore = -1;
+	start = randomint( children.size );
+	for ( i = 0; i < children.size && i < 8; i++ )
+	{
+		child = children[ ( start + i ) % children.size ];
+		if ( !isdefined( child ) || child < 0 || child >= level.waypoints.size )
+		{
+			continue;
+		}
+		pos = level.waypoints[ child ].origin;
+		if ( isdefined( self.bot.combat_flank_last ) && distancesquared( pos, self.bot.combat_flank_last ) < 64 * 64 )
+		{
+			continue;
+		}
+		step = pos - self.origin;
+		step = ( step[ 0 ], step[ 1 ], 0 );
+		d = lengthsquared( step );
+		if ( d < 64 * 64 || d > 384 * 384 )
+		{
+			continue;
+		}
+		forward = vectordot( vectornormalize( step ), direction );
+		if ( forward < -0.2 || forward > 0.75 )
+		{
+			continue;
+		}
+		if ( weaponclass( weap ) == "spread" && distancesquared( pos, threat ) >= distancesquared( self.origin, threat ) )
+		{
+			continue;
+		}
+		if ( bullettracepassed( threat + ( 0, 0, 40 ), pos + ( 0, 0, 40 ), false, self ) )
+		{
+			continue;
+		}
+		score = 1 - forward * forward;
+		if ( score > bestScore )
+		{
+			bestScore = score;
+			best = pos;
+		}
+	}
+	return best;
+}
+
+/*
 	This is the main walking logic for the bot.
 */
 walk_loop()
@@ -2617,6 +2705,21 @@ walk_loop()
 			if ( isdefined( cover ) )
 			{
 				self doWalk( cover, 24, false );
+				self.bot.towards_goal = undefined;
+				self.bot.next_wp = -1;
+				self.bot.second_next_wp = -1;
+				return;
+			}
+		}
+		
+		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= 6000 )
+		{
+			self.bot.combat_flank_time = gettime();
+			flank = self combatFlankGoal( self.bot.target.last_seen_pos, curweap );
+			if ( isdefined( flank ) )
+			{
+				self.bot.combat_flank_last = flank;
+				self doWalk( flank, 24, false );
 				self.bot.towards_goal = undefined;
 				self.bot.next_wp = -1;
 				self.bot.second_next_wp = -1;

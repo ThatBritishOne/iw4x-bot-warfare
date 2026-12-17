@@ -212,5 +212,9 @@ Both options default to disabled pending runtime testing.
 | --- | --- | --- |
 | `bots_combat_reload` | 0 | Allow low-ammo reloads after losing sight of a target for at least 1.5 seconds. |
 | `bots_combat_cover` | 0 | Injured bots may seek nearby occluded adjacent waypoints. |
+| `bots_combat_flank` | 0 | Sample up to eight adjacent occluded lateral approaches after losing a target for 1–3 seconds; six-second attempt cooldown. |
+| `bots_combat_nade` | 0 | Restrict pursuit grenade attempts to observations at most three seconds old, with an eight-second cooldown. |
 
 Cover search samples at most eight adjacent waypoints per attempt, with a five-second cooldown. It does not guarantee safe cover or account for other enemies. The health threshold assumes standard 100-health gameplay.
+
+Flanking uses existing target memory, avoids the last selected approach per life, and favours closer approaches for shotguns. It does not guarantee a successful flank. Both options require runtime testing.

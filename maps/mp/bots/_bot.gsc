@@ -62,6 +62,16 @@ init()
 		setdvar( "bots_combat_cover", 0 );
 	}
 	
+	if ( getdvar( "bots_combat_flank" ) == "" )
+	{
+		setdvar( "bots_combat_flank", 0 );
+	}
+	
+	if ( getdvar( "bots_combat_nade" ) == "" )
+	{
+		setdvar( "bots_combat_nade", 0 );
+	}
+	
 	thread load_waypoints();
 	thread hook_callbacks();
 	
