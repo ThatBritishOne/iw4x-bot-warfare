@@ -72,6 +72,16 @@ init()
 		setdvar( "bots_combat_nade", 0 );
 	}
 	
+	if ( getdvar( "bots_combat_retreat" ) == "" )
+	{
+		setdvar( "bots_combat_retreat", 0 );
+	}
+	
+	if ( getdvar( "bots_combat_diag" ) == "" )
+	{
+		setdvar( "bots_combat_diag", 0 );
+	}
+	
 	thread load_waypoints();
 	thread hook_callbacks();
 	

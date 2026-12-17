@@ -206,7 +206,7 @@ Out-of-range tuning values fall back to defaults. Each bot remembers up to eight
 
 ### Experimental combat behaviour
 
-Both options default to disabled pending runtime testing.
+All options default to disabled pending runtime testing.
 
 | DVAR | Default | Description |
 | --- | --- | --- |
@@ -218,3 +218,12 @@ Both options default to disabled pending runtime testing.
 Cover search samples at most eight adjacent waypoints per attempt, with a five-second cooldown. It does not guarantee safe cover or account for other enemies. The health threshold assumes standard 100-health gameplay.
 
 Flanking uses existing target memory, avoids the last selected approach per life, and favours closer approaches for shotguns. It does not guarantee a successful flank. Both options require runtime testing.
+
+### Retreat and combat diagnostics
+
+| DVAR | Default | Description |
+| --- | --- | --- |
+| `bots_combat_retreat` | 0 | Seek nearby occluded cover at health <= 25, or with a sniper at health <= 60 and observed threat within 160 units. Six-second attempt cooldown. |
+| `bots_combat_diag` | 0 | Log selected cover, flank and retreat actions as BWCOMBAT events. |
+
+Retreat requires a previously observed target and at most 1.5 seconds without trace. It respects scripted objectives and does not guarantee escape. Logs record selections, not outcomes. Flanking also requires a previous observation. All features require runtime testing.

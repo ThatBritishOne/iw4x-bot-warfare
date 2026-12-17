@@ -231,6 +231,7 @@ resetBotVars()
 	self.bot.combat_flank_time = -6000;
 	self.bot.combat_flank_last = undefined;
 	self.bot.combat_nade_time = -8000;
+	self.bot.combat_retreat_time = -6000;
 	self.bot.isreloading = false;
 	self.bot.issprinting = false;
 	self.bot.isfragging = false;
@@ -1349,6 +1350,7 @@ createTargetObj( ent, theTime )
 	obj.trace_time = 0;
 	obj.no_trace_time = 0;
 	obj.trace_time_time = 0;
+	obj.combat_observed = false;
 	obj.rand = randomint( 100 );
 	obj.didlook = false;
 	obj.offset = undefined;
@@ -1426,6 +1428,7 @@ targetObjUpdateTraced( obj, daDist, lastSeenPos, theTime, isScriptObj, usingRemo
 	obj.trace_time += int( deltaTime * timeMulti );
 	obj.dist = daDist;
 	obj.last_seen_pos = lastSeenPos;
+	obj.combat_observed = true;
 	obj.trace_time_time = theTime;
 	
 	self updateAimOffset( obj, theTime );
@@ -2560,6 +2563,10 @@ killWalkCauseNoWaypoints()
 */
 combatCoverGoal( threat )
 {
+	if ( !level.waypoints.size )
+	{
+		return undefined;
+	}
 	wp = getNearestWaypoint( self.origin );
 	if ( !isdefined( wp ) || wp < 0 || wp >= level.waypoints.size )
 	{
@@ -2588,7 +2595,7 @@ combatCoverGoal( threat )
 		{
 			continue;
 		}
-		if ( bullettracepassed( threat, pos + ( 0, 0, 40 ), false, self ) )
+		if ( bullettracepassed( threat + ( 0, 0, 40 ), pos + ( 0, 0, 40 ), false, self ) )
 		{
 			continue;
 		}
@@ -2683,6 +2690,37 @@ combatFlankGoal( threat, weap )
 }
 
 /*
+	Log tactical selections, not successful outcomes.
+*/
+combatDiag( action )
+{
+	if ( getdvarint( "bots_combat_diag" ) )
+	{
+		println( "BWCOMBAT|" + action + "|map=" + getdvar( "mapname" ) + ";time=" + gettime() );
+	}
+}
+
+/*
+	Use observed threats only. Never inspect hidden enemy positions.
+*/
+combatShouldRetreat( weap )
+{
+	if ( weap == "none" || self.health <= 0 || self.bot.prio_objective || isdefined( self.bot.script_goal ) || self.bot.climbing || self inLastStand() || self isusingremote() )
+	{
+		return false;
+	}
+	if ( !self.bot.target.combat_observed || self.bot.target.no_trace_time > 1500 )
+	{
+		return false;
+	}
+	if ( self.health <= 25 )
+	{
+		return true;
+	}
+	return weaponclass( weap ) == "sniper" && self.bot.target.dist < 160 * 160 && self.health <= 60;
+}
+
+/*
 	This is the main walking logic for the bot.
 */
 walk_loop()
@@ -2698,12 +2736,30 @@ walk_loop()
 			return;
 		}
 		
+		if ( getdvarint( "bots_combat_retreat" ) && isplayer( self.bot.target.entity ) && gettime() - self.bot.combat_retreat_time >= 6000 && self combatShouldRetreat( curweap ) )
+		{
+			self.bot.combat_retreat_time = gettime();
+			self.bot.combat_cover_time = gettime();
+			self.bot.combat_flank_time = gettime();
+			retreat = self combatCoverGoal( self.bot.target.last_seen_pos );
+			if ( isdefined( retreat ) )
+			{
+				self combatDiag( "retreat_selected" );
+				self doWalk( retreat, 24, false );
+				self.bot.towards_goal = undefined;
+				self.bot.next_wp = -1;
+				self.bot.second_next_wp = -1;
+				return;
+			}
+		}
+		
 		if ( getdvarint( "bots_combat_cover" ) && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self.health > 0 && self.health <= 40 && gettime() - self.bot.combat_cover_time >= 5000 )
 		{
 			self.bot.combat_cover_time = gettime();
 			cover = self combatCoverGoal( self.bot.target.last_seen_pos );
 			if ( isdefined( cover ) )
 			{
+				self combatDiag( "cover_selected" );
 				self doWalk( cover, 24, false );
 				self.bot.towards_goal = undefined;
 				self.bot.next_wp = -1;
@@ -2712,12 +2768,13 @@ walk_loop()
 			}
 		}
 		
-		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= 6000 )
+		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.combat_observed && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= 6000 )
 		{
 			self.bot.combat_flank_time = gettime();
 			flank = self combatFlankGoal( self.bot.target.last_seen_pos, curweap );
 			if ( isdefined( flank ) )
 			{
+				self combatDiag( "flank_selected" );
 				self.bot.combat_flank_last = flank;
 				self doWalk( flank, 24, false );
 				self.bot.towards_goal = undefined;
