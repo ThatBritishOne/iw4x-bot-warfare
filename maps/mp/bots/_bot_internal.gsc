@@ -110,6 +110,16 @@ connected()
 	behavior.quickscope = self.pers[ "bots" ][ "behavior" ][ "quickscope" ];
 	behavior.initswitch = self.pers[ "bots" ][ "behavior" ][ "initswitch" ];
 	
+	s.personality = self.pers[ "bots" ][ "personality" ];
+	if ( !isdefined( s.personality ) )
+	{
+		s.personality = randomint( 7 );
+	}
+	if ( getdvarint( "bots_personality" ) && getdvarint( "bots_personality_diag" ) )
+	{
+		println( "BWPERSONALITY|assigned|profile=" + self personalityName() + ";map=" + getdvar( "mapname" ) );
+	}
+
 	s.unlocks = self.pers[ "bots" ][ "unlocks" ];
 	self.pers[ "bots" ] = undefined;
 	
@@ -173,6 +183,7 @@ applyPersOnGameEnd()
 	self.pers[ "bots" ][ "behavior" ][ "quickscope" ] = behavior.quickscope;
 	self.pers[ "bots" ][ "behavior" ][ "initswitch" ] = behavior.initswitch;
 	
+	self.pers[ "bots" ][ "personality" ] = bot_pers.personality;
 	self.pers[ "bots" ][ "unlocks" ] = bot_pers.unlocks;
 }
 
@@ -1123,7 +1134,7 @@ stance_loop()
 		toStance = "crouch";
 	}
 	
-	if ( toStance == "stand" && randomint( 100 ) <= self.bot_pers.behavior.crouch )
+	if ( toStance == "stand" && randomint( 100 ) <= ( self personalityChance( "crouch", self.bot_pers.behavior.crouch ) ) )
 	{
 		toStance = "crouch";
 	}
@@ -1157,7 +1168,7 @@ stance_loop()
 		self prone();
 	}
 	
-	chance = self.bot_pers.behavior.sprint;
+	chance = ( self personalityChance( "sprint", self.bot_pers.behavior.sprint ) );
 	
 	if ( gettime() - self.lastspawntime < 5000 )
 	{
@@ -1915,7 +1926,7 @@ watchToLook()
 			continue;
 		}
 		
-		if ( randomint( 100 ) > self.bot_pers.behavior.jump )
+		if ( randomint( 100 ) > ( self personalityChance( "jump", self.bot_pers.behavior.jump ) ) )
 		{
 			continue;
 		}
@@ -1930,7 +1941,7 @@ watchToLook()
 			continue;
 		}
 		
-		if ( self.bot.target.rand <= self.bot_pers.behavior.strafe )
+		if ( self.bot.target.rand <= ( self personalityChance( "strafe", self.bot_pers.behavior.strafe ) ) )
 		{
 			if ( self getstance() != "stand" )
 			{
@@ -2091,7 +2102,7 @@ aim_loop()
 						{
 							nade = self getValidGrenade();
 							
-							if ( isdefined( nade ) && self combatGrenadeAllowed( no_trace_time ) && rand <= self.bot_pers.behavior.nade && bullettracepassed( eyePos, eyePos + ( 0, 0, 75 ), false, self ) && bullettracepassed( last_pos, last_pos + ( 0, 0, 100 ), false, target ) && dist > level.bots_mingrenadedistance && dist < level.bots_maxgrenadedistance )
+							if ( isdefined( nade ) && self combatGrenadeAllowed( no_trace_time ) && rand <= ( self personalityChance( "nade", self.bot_pers.behavior.nade ) ) && bullettracepassed( eyePos, eyePos + ( 0, 0, 75 ), false, self ) && bullettracepassed( last_pos, last_pos + ( 0, 0, 100 ), false, target ) && dist > level.bots_mingrenadedistance && dist < level.bots_maxgrenadedistance )
 							{
 								self.bot.combat_nade_time = gettime();
 								time = 0.5;
@@ -2806,7 +2817,7 @@ combatShouldRetreat( weap )
 	{
 		return false;
 	}
-	if ( self.health <= 25 )
+	if ( self.health <= ( self personalityTacticalScale( "retreat_health", 25 ) ) )
 	{
 		return true;
 	}
@@ -2846,7 +2857,7 @@ walk_loop()
 			}
 		}
 		
-		if ( getdvarint( "bots_combat_cover" ) && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self.health > 0 && self.health <= 40 && gettime() - self.bot.combat_cover_time >= 5000 )
+		if ( getdvarint( "bots_combat_cover" ) && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self.health > 0 && self.health <= 40 && gettime() - self.bot.combat_cover_time >= ( self personalityTacticalScale( "cover_delay", 5000 ) ) )
 		{
 			self.bot.combat_cover_time = gettime();
 			cover = self combatCoverGoal( self.bot.target.last_seen_pos );
@@ -2861,7 +2872,7 @@ walk_loop()
 			}
 		}
 		
-		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.combat_observed && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= 6000 )
+		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.combat_observed && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= ( self personalityTacticalScale( "flank_delay", 6000 ) ) )
 		{
 			self.bot.combat_flank_time = gettime();
 			flank = self combatFlankGoal( self.bot.target.last_seen_pos, curweap );
@@ -2899,7 +2910,7 @@ walk_loop()
 				return;
 			}
 			
-			if ( self.bot.target.rand <= self.bot_pers.behavior.strafe )
+			if ( self.bot.target.rand <= ( self personalityChance( "strafe", self.bot_pers.behavior.strafe ) ) )
 			{
 				self strafe( self.bot.target.entity );
 			}

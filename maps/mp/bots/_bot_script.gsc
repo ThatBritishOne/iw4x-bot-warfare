@@ -2305,7 +2305,7 @@ follow_target_loop()
 		return;
 	}
 	
-	if ( randomint( 100 ) > self.bot_pers.behavior.follow * 5 )
+	if ( randomint( 100 ) > ( self personalityChance( "follow", self.bot_pers.behavior.follow ) ) * 5 )
 	{
 		return;
 	}
@@ -2362,6 +2362,7 @@ bot_think_camp_loop()
 	}
 	
 	time = randomintrange( 30, 90 );
+	time = self personalityTacticalScale( "camp_time", time );
 	
 	self BotNotifyBotEvent( "camp", "go", campSpot, time );
 	
@@ -2404,7 +2405,7 @@ bot_think_camp()
 			continue;
 		}
 		
-		if ( randomint( 100 ) > self.bot_pers.behavior.camp )
+		if ( randomint( 100 ) > ( self personalityChance( "camp", self.bot_pers.behavior.camp ) ) )
 		{
 			continue;
 		}
@@ -2553,7 +2554,7 @@ bot_think_follow()
 			continue;
 		}
 		
-		if ( randomint( 100 ) > self.bot_pers.behavior.follow )
+		if ( randomint( 100 ) > ( self personalityChance( "follow", self.bot_pers.behavior.follow ) ) )
 		{
 			continue;
 		}
@@ -2773,7 +2774,7 @@ bot_use_tube_think_loop( data )
 	{
 		wait randomintrange( 3, 7 );
 		
-		chance = self.bot_pers.behavior.nade / 2;
+		chance = ( self personalityChance( "nade", self.bot_pers.behavior.nade ) ) / 2;
 		
 		if ( chance > 20 )
 		{
@@ -2936,7 +2937,7 @@ bot_use_equipment_think_loop( data )
 	{
 		wait randomintrange( 2, 4 );
 		
-		chance = self.bot_pers.behavior.nade / 2;
+		chance = ( self personalityChance( "nade", self.bot_pers.behavior.nade ) ) / 2;
 		
 		if ( chance > 20 )
 		{
@@ -3093,7 +3094,7 @@ bot_use_grenade_think_loop( data )
 	{
 		wait randomintrange( 4, 7 );
 		
-		chance = self.bot_pers.behavior.nade / 2;
+		chance = ( self personalityChance( "nade", self.bot_pers.behavior.nade ) ) / 2;
 		
 		if ( chance > 20 )
 		{
@@ -3273,7 +3274,7 @@ bot_watch_think_mw2_loop()
 		return;
 	}
 	
-	chance = self.bot_pers.behavior.nade;
+	chance = ( self personalityChance( "nade", self.bot_pers.behavior.nade ) );
 	
 	if ( randomint( 100 ) > chance )
 	{
@@ -3348,7 +3349,7 @@ bot_watch_riot_weapons_loop()
 			return;
 		}
 		
-	if ( randomint( 100 ) > self.bot_pers.behavior.nade )
+	if ( randomint( 100 ) > ( self personalityChance( "nade", self.bot_pers.behavior.nade ) ) )
 		{
 			return;
 		}
@@ -3458,7 +3459,7 @@ bot_jav_loc_think_loop( data )
 	{
 		wait randomintrange( 2, 4 );
 		
-		chance = self.bot_pers.behavior.nade / 2;
+		chance = ( self personalityChance( "nade", self.bot_pers.behavior.nade ) ) / 2;
 		
 		if ( chance > 20 )
 		{
@@ -3738,7 +3739,7 @@ bot_equipment_kill_think_loop()
 			return;
 		}
 		
-		if ( randomint( 100 ) < self.bot_pers.behavior.camp * 8 )
+		if ( randomint( 100 ) < ( self personalityChance( "camp", self.bot_pers.behavior.camp ) ) * 8 )
 		{
 			self BotNotifyBotEvent( "attack_equ", "camp_ti", target );
 			

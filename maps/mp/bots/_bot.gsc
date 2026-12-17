@@ -52,6 +52,21 @@ init()
 		setdvar( "bots_nav_diag", 0 );
 	}
 	
+	if ( getdvar( "bots_personality" ) == "" )
+	{
+		setdvar( "bots_personality", 0 );
+	}
+
+	if ( getdvar( "bots_personality_tactics" ) == "" )
+	{
+		setdvar( "bots_personality_tactics", 0 );
+	}
+
+	if ( getdvar( "bots_personality_diag" ) == "" )
+	{
+		setdvar( "bots_personality_diag", 0 );
+	}
+
 	if ( getdvar( "bots_combat_reload" ) == "" )
 	{
 		setdvar( "bots_combat_reload", 0 );

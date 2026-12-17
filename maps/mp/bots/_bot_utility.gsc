@@ -3626,3 +3626,187 @@ MissileEyesFix( player, rocket )
 	
 	player clearusingremote();
 }
+
+
+/*
+	Stable playstyle labels and bounded modifiers; never mutate skill presets.
+*/
+personalityName()
+{
+	if ( !isdefined( self.bot_pers.personality ) )
+	{
+		return "balanced";
+	}
+	switch ( self.bot_pers.personality )
+	{
+		case 0: return "balanced";
+		case 1: return "aggressive";
+		case 2: return "defensive";
+		case 3: return "tactical";
+		case 4: return "objective";
+		case 5: return "support";
+		case 6: return "opportunist";
+	}
+	return "balanced";
+}
+
+personalityChance( action, base )
+{
+	if ( !getdvarint( "bots_personality" ) || !isdefined( self.bot_pers.personality ) )
+	{
+		return base;
+	}
+	if ( base <= 0 || base >= 100 )
+	{
+		return base;
+	}
+	factor = 100;
+	switch ( self.bot_pers.personality )
+	{
+		case 1:
+			if ( action == "sprint" )
+			{
+				factor = 125;
+			}
+			else if ( action == "camp" )
+			{
+				factor = 50;
+			}
+			else if ( action == "follow" )
+			{
+				factor = 75;
+			}
+			else if ( action == "jump" )
+			{
+				factor = 115;
+			}
+			break;
+		case 2:
+			if ( action == "sprint" )
+			{
+				factor = 70;
+			}
+			else if ( action == "camp" )
+			{
+				factor = 150;
+			}
+			else if ( action == "crouch" )
+			{
+				factor = 140;
+			}
+			else if ( action == "jump" )
+			{
+				factor = 70;
+			}
+			break;
+		case 3:
+			if ( action == "sprint" )
+			{
+				factor = 90;
+			}
+			else if ( action == "nade" )
+			{
+				factor = 125;
+			}
+			else if ( action == "strafe" )
+			{
+				factor = 115;
+			}
+			else if ( action == "jump" )
+			{
+				factor = 80;
+			}
+			break;
+		case 4:
+			if ( action == "camp" )
+			{
+				factor = 50;
+			}
+			else if ( action == "follow" )
+			{
+				factor = 110;
+			}
+			else if ( action == "sprint" )
+			{
+				factor = 110;
+			}
+			break;
+		case 5:
+			if ( action == "follow" )
+			{
+				factor = 160;
+			}
+			else if ( action == "sprint" )
+			{
+				factor = 85;
+			}
+			else if ( action == "camp" )
+			{
+				factor = 80;
+			}
+			break;
+		case 6:
+			if ( action == "nade" )
+			{
+				factor = 115;
+			}
+			else if ( action == "sprint" )
+			{
+				factor = 110;
+			}
+			else if ( action == "strafe" )
+			{
+				factor = 110;
+			}
+			else if ( action == "camp" )
+			{
+				factor = 80;
+			}
+			break;
+	}
+	return int( clamp( base * factor / 100.0, 0, 100 ) );
+}
+
+/*
+	Optional tactical preferences, independent of aim and skill.
+	All values are percentages of the original timing or threshold.
+*/
+personalityTacticalScale( action, base )
+{
+	if ( !getdvarint( "bots_personality" ) || !getdvarint( "bots_personality_tactics" ) || !isdefined( self.bot_pers.personality ) )
+	{
+		return base;
+	}
+	factor = 100;
+	switch ( self.bot_pers.personality )
+	{
+		case 1:
+			if ( action == "retreat_health" ) factor = 80;
+			else if ( action == "flank_delay" ) factor = 85;
+			else if ( action == "camp_time" ) factor = 60;
+			break;
+		case 2:
+			if ( action == "retreat_health" ) factor = 140;
+			else if ( action == "cover_delay" ) factor = 75;
+			else if ( action == "flank_delay" ) factor = 140;
+			else if ( action == "camp_time" ) factor = 120;
+			break;
+		case 3:
+			if ( action == "flank_delay" ) factor = 65;
+			else if ( action == "cover_delay" ) factor = 85;
+			else if ( action == "camp_time" ) factor = 75;
+			break;
+		case 4:
+			if ( action == "camp_time" ) factor = 50;
+			break;
+		case 5:
+			if ( action == "retreat_health" ) factor = 120;
+			else if ( action == "camp_time" ) factor = 80;
+			break;
+		case 6:
+			if ( action == "flank_delay" ) factor = 80;
+			else if ( action == "camp_time" ) factor = 70;
+			break;
+	}
+	return int( base * factor / 100 );
+}

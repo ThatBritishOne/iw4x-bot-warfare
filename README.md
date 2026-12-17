@@ -240,3 +240,14 @@ All options default to 0 (disabled). Enable separately for testing.
 | `bots_combat_spacing` | 0 | Snipers may seek cover when an observed enemy is within 256 units; six-second cooldown. |
 
 Hearing is a distance-based approximation, not an engine acoustic simulation; suppressors and occlusion are not modelled. Danger memory is a damage proxy, not an engagement outcome tracker. Diagnostics log selections, not success. Runtime validation required.
+
+
+### Experimental personalities
+
+`bots_personality` (default 0) enables seven randomly assigned playstyles. `bots_personality_diag` (default 0) logs assignments on connection when enabled. Profiles persist through the existing bot persistence dictionary; they do not change aim, reaction times or base skill. Modifiers apply at decision time, so disabling the option restores the original probabilities without resetting bots. Zero and 100 percent base settings are preserved.
+
+Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defensive (more crouching and camping), tactical (more strafing and grenade attempts), objective (less camping), support (more teammate following), opportunist (more sprinting and grenade attempts). These are probability biases, not new objective or flank planners. Runtime validation required.
+
+### Experimental tactical personalities
+
+`bots_personality_tactics` (default 0) additionally requires `bots_personality 1`. It scales existing cover/flank attempt cooldowns, critical retreat health and ordinary waypoint camping duration by profile. Combat features still require their respective DVARs. Balanced bots retain the original values. No aim, skill or scripted objective settings are changed. Cooldowns affect attempt eligibility, not guaranteed tactical success. Runtime validation required.
