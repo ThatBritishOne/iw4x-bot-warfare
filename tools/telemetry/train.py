@@ -33,6 +33,19 @@ def train(report, graph_dir, min_samples=500, min_transitions=20):
         if not 0 <= firing <= n or not math.isfinite(speed) or speed < 0:
             raise ValueError('Invalid behaviour statistics')
         profile.update(firing_rate=round(firing / n, 6), mean_speed=speed, routes={})
+        profile['combat'] = {}
+        for weapon, group in sorted(row.get('combat', {}).items()):
+            count = group['samples']
+            if not re.fullmatch(r'[A-Za-z0-9_]{1,32}', weapon) or type(count) is not int or not 100 <= count <= n:
+                continue
+            stance = group['stance']
+            if any(type(v) is not int or v < 0 for v in stance.values()) or sum(stance.values()) != count:
+                raise ValueError('Invalid combat stance histogram')
+            ads_n, ads_sum = group['ads_samples'], group['ads_sum']
+            speed_sum = group['speed_sum']
+            if not 0 <= ads_n <= count or not 0 <= ads_sum <= ads_n * 100 or not math.isfinite(speed_sum) or speed_sum < 0:
+                raise ValueError('Invalid combat statistics')
+            profile['combat'][weapon] = dict(samples=count, crouch_percent=round(100 * stance.get('crouch', 0) / count), prone_percent=round(100 * stance.get('prone', 0) / count), mean_speed=round(speed_sum / count, 2), mean_ads=round(ads_sum / ads_n, 2) if ads_n >= 100 else None)
         path = graph_dir / (name + '_wp.csv')
         if path.is_file():
             import hashlib

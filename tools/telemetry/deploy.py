@@ -18,6 +18,19 @@ def deploy(model, graphs, output):
         name, mode = profile['map'], profile['gametype']
         if not all(re.fullmatch(r'[A-Za-z0-9_]+', s) for s in (name, mode)):
             raise ValueError('Invalid map or mode')
+        combat = []
+        for weapon, group in sorted(profile.get('combat', {}).items()):
+            value = group['crouch_percent']
+            if not re.fullmatch(r'[A-Za-z0-9_]{1,32}', weapon) or type(value) is not int or not 0 <= value <= 100 or type(group['samples']) is not int or group['samples'] < 100:
+                raise ValueError('Invalid combat profile')
+            combat.append(f'{weapon},{value}')
+        if len(combat) > 64:
+            raise ValueError('Too many combat classes')
+        combat_name = f'{name}_{mode}_combat.csv'
+        if combat_name in pending:
+            raise ValueError('Duplicate combat profile')
+        # Empty profiles replace obsolete combat data for this map/mode.
+        pending[combat_name] = '\n'.join([f'BWCOMBAT1,{len(combat)}', *combat])
         if not profile['routes']:
             continue
         path = graphs / (name + '_wp.csv')

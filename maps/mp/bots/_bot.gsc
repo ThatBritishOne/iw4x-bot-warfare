@@ -42,6 +42,15 @@ init()
 		setdvar( "bots_telemetry_ms", 1000 );
 	}
 
+	if ( getdvar( "bots_learned_combat" ) == "" )
+	{
+		setdvar( "bots_learned_combat", 0 );
+	}
+	if ( getdvar( "bots_learned_combat_influence" ) == "" )
+	{
+		setdvar( "bots_learned_combat_influence", 20 );
+	}
+
 	if ( getdvar( "bots_learned_routes" ) == "" )
 	{
 		setdvar( "bots_learned_routes", 0 );

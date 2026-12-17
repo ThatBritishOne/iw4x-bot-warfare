@@ -1137,7 +1137,7 @@ stance_loop()
 		toStance = "crouch";
 	}
 	
-	if ( toStance == "stand" && randomint( 100 ) <= ( self personalityChance( "crouch", self.bot_pers.behavior.crouch ) ) )
+	if ( toStance == "stand" && randomint( 100 ) <= ( self learnedCrouchChance( self personalityChance( "crouch", self.bot_pers.behavior.crouch ) ) ) )
 	{
 		toStance = "crouch";
 	}
@@ -4060,4 +4060,25 @@ combatRememberGoal( pos )
 	entry.time = gettime();
 	self.bot.combat_recent_goals[ self.bot.combat_recent_cursor ] = entry;
 	self.bot.combat_recent_cursor = ( self.bot.combat_recent_cursor + 1 ) % 4;
+}
+
+/*
+	Blend optional learned crouch preference only during visible player combat.
+*/
+learnedCrouchChance( chance )
+{
+	if ( !getdvarint( "bots_learned_combat" ) || !isdefined( level.learnedCombat ) || self.bot.climbing || self.bot.prio_objective || self inLastStand() )
+		return chance;
+	if ( !isdefined( self.bot.target ) || !isdefined( self.bot.target.entity ) || !isplayer( self.bot.target.entity ) || !self.bot.target.trace_time )
+		return chance;
+	weap = self getcurrentweapon();
+	if ( !isdefined( weap ) || weap == "none" )
+		return chance;
+	class = weaponclass( weap );
+	if ( !isdefined( class ) || !isdefined( level.learnedCombat[ class ] ) )
+		return chance;
+	influence = getdvarint( "bots_learned_combat_influence" );
+	if ( influence < 1 || influence > 50 )
+		return chance;
+	return int( chance + ( level.learnedCombat[ class ] - chance ) * influence / 100.0 );
 }

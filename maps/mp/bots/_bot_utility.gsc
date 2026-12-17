@@ -1398,6 +1398,7 @@ load_waypoints()
 		level.waypoints[ i ].childcount = undefined;
 	}
 	loadLearnedRoutes( mapname );
+	loadLearnedCombat( mapname );
 }
 
 /*
@@ -3895,4 +3896,35 @@ personalityTacticalScale( action, base )
 			break;
 	}
 	return int( base * factor / 100 );
+}
+
+/*
+	Load optional weapon-class crouch preferences.
+*/
+loadLearnedCombat( mapname )
+{
+	level.learnedCombat = [];
+	if ( !getdvarint( "bots_learned_combat" ) )
+		return;
+	filename = "learned/" + mapname + "_" + getdvar( "g_gametype" ) + "_combat.csv";
+	if ( !BotBuiltinFileExists( filename ) )
+		return;
+	res = getWaypointLinesFromFile( filename );
+	if ( !res.lines.size || res.lines.size > 65 )
+		return;
+	header = strtok( res.lines[ 0 ], "," );
+	if ( header.size != 2 || header[ 0 ] != "BWCOMBAT1" || int( header[ 1 ] ) != res.lines.size - 1 )
+		return;
+	profiles = [];
+	for ( i = 1; i < res.lines.size; i++ )
+	{
+		parts = strtok( res.lines[ i ], "," );
+		if ( parts.size != 2 )
+			return;
+		value = int( parts[ 1 ] );
+		if ( value < 0 || value > 100 || "" + value != parts[ 1 ] || isdefined( profiles[ parts[ 0 ] ] ) )
+			return;
+		profiles[ parts[ 0 ] ] = value;
+	}
+	level.learnedCombat = profiles;
 }

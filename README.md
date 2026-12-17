@@ -341,3 +341,7 @@ Export a trained model against the exact waypoint CSVs used for training:
 `python tools/telemetry/deploy.py models/model-EXAMPLE.json scriptdata/waypoints scriptdata/learned`
 
 Copy the generated `scriptdata/learned` files to the server's scriptdata directory. Set `bots_learned_routes 1` and `bots_learned_influence 20` before map load. Influence is a percentage (0–50); less popular edges receive up to that much additional base cost. Greedy paths are unchanged. Missing or rejected profiles use standard navigation. Disable with `bots_learned_routes 0`; enabling requires a map reload. Export checks the full CSV SHA-256; runtime checks node count, exported edge connectivity and endpoint coordinates, not the full hash. Export at most 512 penalties per profile. Files are overwritten per map/mode; remove obsolete profiles manually. Only install trusted generated files. No Python is needed on the game server.
+
+### Optional learned combat stance
+
+Re-run analyze.py, train.py and deploy.py on existing telemetry. The model records stance, speed and ADS by weapon class during recent firing (a combat proxy). At least 100 firing samples per class are required. Only crouch preference affects gameplay; ADS, speed and prone statistics are informational. Enable `bots_learned_combat 1` before a map reload and set `bots_learned_combat_influence 20` (0–50). Missing profiles preserve existing behaviour. Profiles are overwritten per map/mode; remove obsolete map/mode files manually. No Python or Docker is required on the game server.

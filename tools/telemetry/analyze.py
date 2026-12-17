@@ -66,12 +66,25 @@ def analyze(directory, graph_dir, radius=128, max_gap=2500):
                     quality['invalid'] += 1
                     continue
                 quality['accepted'] += 1
-                stats = maps.setdefault((name, mode), dict(samples=0, speed_sum=0, firing=0, stance=Counter(), weapons=Counter(), edges=Counter(), matched=0))
+                stats = maps.setdefault((name, mode), dict(samples=0, speed_sum=0, firing=0, stance=Counter(), weapons=Counter(), edges=Counter(), matched=0, combat={}))
                 stats['samples'] += 1
                 stats['speed_sum'] += speed
                 stats['firing'] += fire
                 stats['stance'][stance] += 1
                 stats['weapons'][weapon] += 1
+                # Recent firing is a combat proxy, not proof of an engagement.
+                if fire and re.fullmatch(r'[a-zA-Z0-9_]{1,32}', weapon) and weapon not in ('none', 'unknown'):
+                    group = stats['combat'].setdefault(weapon, dict(samples=0, stance=Counter(), speed_sum=0, ads_samples=0, ads_sum=0))
+                    group['samples'] += 1
+                    group['stance'][stance] += 1
+                    group['speed_sum'] += speed
+                    try:
+                        ads = int(row.get('ads_percent', ''))
+                        if 0 <= ads <= 100:
+                            group['ads_samples'] += 1
+                            group['ads_sum'] += ads
+                    except (ValueError, TypeError):
+                        pass
                 if name not in graphs:
                     file = graph_dir / (name + '_wp.csv')
                     try:
