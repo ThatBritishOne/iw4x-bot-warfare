@@ -46,6 +46,19 @@ def train(report, graph_dir, min_samples=500, min_transitions=20):
             if not 0 <= ads_n <= count or not 0 <= ads_sum <= ads_n * 100 or not math.isfinite(speed_sum) or speed_sum < 0:
                 raise ValueError('Invalid combat statistics')
             profile['combat'][weapon] = dict(samples=count, crouch_percent=round(100 * stance.get('crouch', 0) / count), prone_percent=round(100 * stance.get('prone', 0) / count), mean_speed=round(speed_sum / count, 2), mean_ads=round(ads_sum / ads_n, 2) if ads_n >= 100 else None)
+        profile['engagements'] = {}
+        for weapon, groups in sorted(row.get('engagements', {}).items()):
+            if not re.fullmatch(r'[A-Za-z0-9_]{1,32}', weapon):
+                continue
+            for action, group in sorted(groups.items()):
+                if action not in {s + '_' + m for s in ('stand', 'crouch', 'prone') for m in ('stationary', 'moving')}:
+                    continue
+                count = group['intervals']
+                loss = group['health_loss_intervals']
+                if type(count) is not int or type(loss) is not int or not 0 <= loss <= count <= n:
+                    raise ValueError('Invalid engagement counts')
+                if count >= 100:
+                    profile['engagements'].setdefault(weapon, {})[action] = dict(intervals=count, observed_health_loss_rate=round(loss / count, 6))
         path = graph_dir / (name + '_wp.csv')
         if path.is_file():
             import hashlib

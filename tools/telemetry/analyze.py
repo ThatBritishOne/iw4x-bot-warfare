@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from engagement import Engagements
 
 
 def waypoints(path):
@@ -35,6 +36,7 @@ def analyze(directory, graph_dir, radius=128, max_gap=2500):
     quality = Counter()
     previous = {}
     generation = None
+    engagements = Engagements(max_gap)
     files = []
     for path in directory.glob('*.csv.gz'):
         match = re.fullmatch(r'(\d+)-(\d+)-[0-9a-f]{20}\.csv\.gz', path.name)
@@ -43,6 +45,7 @@ def analyze(directory, graph_dir, radius=128, max_gap=2500):
     for gen, _, path in sorted(files):
         if gen != generation:
             previous.clear()
+            engagements.reset()
             generation = gen
         with gzip.open(path, 'rt', encoding='utf-8', newline='') as stream:
             for row in csv.DictReader(stream):
@@ -94,6 +97,7 @@ def analyze(directory, graph_dir, radius=128, max_gap=2500):
                         quality['invalid_graphs'] += 1
                 nodes = graphs[name]
                 key = (segment, connection, name, mode)
+                engagements.observe(key, row, stats.setdefault('engagements', {}))
                 # Only schema 2 can distinguish respawns reliably.
                 if not nodes or life is None:
                     previous.pop(key, None)

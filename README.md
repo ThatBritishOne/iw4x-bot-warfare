@@ -345,3 +345,7 @@ Copy the generated `scriptdata/learned` files to the server's scriptdata directo
 ### Optional learned combat stance
 
 Re-run analyze.py, train.py and deploy.py on existing telemetry. The model records stance, speed and ADS by weapon class during recent firing (a combat proxy). At least 100 firing samples per class are required. Only crouch preference affects gameplay; ADS, speed and prone statistics are informational. Enable `bots_learned_combat 1` before a map reload and set `bots_learned_combat_influence 20` (0–50). Missing profiles preserve existing behaviour. Profiles are overwritten per map/mode; remove obsolete map/mode files manually. No Python or Docker is required on the game server.
+
+### Observed combat outcomes
+
+The existing analysis and training commands now include weapon-class and stance/movement groups for consecutive firing observations. Only same-life intervals within the configured observation gap are used. Groups with at least 100 intervals are included in models. Health loss is a net sampled health change, not confirmed damage; deaths, healing between samples, opponent distance and damage dealt cannot be inferred reliably. Movement is displacement, not retreat intent. These statistics are diagnostic only and do not alter live bots. Existing retention limits apply; no additional raw logs are created.
