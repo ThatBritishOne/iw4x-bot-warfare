@@ -255,3 +255,10 @@ Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defen
 ### Experimental natural tactical variation
 
 `bots_personality_natural` (default 0) requires `bots_personality 1`. It varies cover and flank cooldowns by a fixed per-life factor of 85–115%, biases flank scoring towards weapon/profile preferred distances, and avoids the last four selected tactical destinations for eight seconds. Existing combat feature switches still apply. Memory tracks selections, not outcomes; it can temporarily exclude useful cover. Runtime validation required.
+
+
+### Experimental player telemetry (schema 1)
+
+Disabled by default. Set `bots_telemetry 1` to collect human gameplay samples in the server console; `bots_telemetry_ms` defaults to 1000 and is clamped to 500–5000 ms. Notify players before enabling and restrict access to logs. Use a short retention period. Samples are pseudonymous, not guaranteed anonymous: a map-local connection number links observations. No names, GUIDs, IP addresses or chat are emitted by this collector. Other server logs may contain those details.
+
+Records: `BWTELEMETRY|1|start|map|gametype` and `BWTELEMETRY|1|sample|time_ms|connection_id|x|y|z|vx|vy|vz|stance|weapon_class|recent_fire`. Positions and velocities are integer game units. Recent fire is the existing one-second firing flag, not an exact shot count. No waypoint lookup, traces or inference are performed. Map changes or re-enabling produce a start marker. IDs are map-local and must not be joined across sessions. Export one server log at a time with `python tools/telemetry/export.py input.log output.csv`. No training or live behaviour changes are introduced. Runtime validation required.

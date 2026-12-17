@@ -32,6 +32,16 @@ init()
 		println( "FATAL: NO BUILT-INS FOR BOTS" );
 	}
 	
+	if ( getdvar( "bots_telemetry" ) == "" )
+	{
+		setdvar( "bots_telemetry", 0 );
+	}
+
+	if ( getdvar( "bots_telemetry_ms" ) == "" )
+	{
+		setdvar( "bots_telemetry_ms", 1000 );
+	}
+
 	if ( getdvar( "bots_nav_check_ms" ) == "" )
 	{
 		setdvar( "bots_nav_check_ms", 2000 );
@@ -388,6 +398,7 @@ init()
 	
 	level thread handleBots();
 	level thread onPlayerChat();
+	level thread telemetryLoop();
 	
 	array_thread( getentarray( "misc_turret", "classname" ), ::turret_monitoruse_watcher );
 }
@@ -1588,4 +1599,73 @@ monitor_player_turret( player )
 	self.owner = player;
 	
 	self waittill( "turret_deactivate" );
+}
+
+/*
+	Opt-in human gameplay samples. No persistent player identifiers are logged.
+*/
+telemetryLoop()
+{
+	level.bw_telemetry_next_id = 0;
+	level.bw_telemetry_active = false;
+
+	for ( ;; )
+	{
+		if ( !getdvarint( "bots_telemetry" ) )
+		{
+			level.bw_telemetry_active = false;
+			wait 1;
+			continue;
+		}
+
+		if ( !level.bw_telemetry_active )
+		{
+			level.bw_telemetry_active = true;
+			println( "BWTELEMETRY|1|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
+		}
+
+		interval = getdvarint( "bots_telemetry_ms" );
+		if ( interval < 500 )
+			interval = 500;
+		if ( interval > 5000 )
+			interval = 5000;
+
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			player = level.players[ i ];
+			if ( !isdefined( player ) || !isdefined( player.pers ) || player is_bot() )
+				continue;
+			if ( !isdefined( player.sessionstate ) || player.sessionstate != "playing" || !isreallyalive( player ) )
+				continue;
+
+			player telemetrySample();
+		}
+
+		wait interval / 1000.0;
+	}
+}
+
+telemetrySample()
+{
+	if ( !isdefined( self.bw_telemetry_id ) )
+	{
+		level.bw_telemetry_next_id++;
+		self.bw_telemetry_id = level.bw_telemetry_next_id;
+	}
+
+	pos = self.origin;
+	vel = self getvelocity();
+	weap = self getcurrentweapon();
+	class = "none";
+	if ( isdefined( weap ) && weap != "none" )
+		class = weaponclass( weap );
+	if ( !isdefined( class ) )
+		class = "unknown";
+
+	firing = 0;
+	if ( isdefined( self.bots_firing ) && self.bots_firing )
+		firing = 1;
+
+	stance = self getstance();
+	println( "BWTELEMETRY|1|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing );
 }
