@@ -1397,6 +1397,78 @@ load_waypoints()
 		
 		level.waypoints[ i ].childcount = undefined;
 	}
+	loadLearnedRoutes( mapname );
+}
+
+/*
+	Load optional learned edge penalties after the waypoint graph is ready.
+*/
+loadLearnedRoutes( mapname )
+{
+	level.learnedRoutes = [];
+	if ( !getdvarint( "bots_learned_routes" ) )
+	{
+		return;
+	}
+	filename = "learned/" + mapname + "_" + getdvar( "g_gametype" ) + ".csv";
+	if ( !BotBuiltinFileExists( filename ) )
+	{
+		return;
+	}
+	res = getWaypointLinesFromFile( filename );
+	if ( !res.lines.size )
+	{
+		return;
+	}
+	header = strtok( res.lines[ 0 ], "," );
+	if ( header.size != 3 || header[ 0 ] != "BWLEARN1" || int( header[ 1 ] ) != level.waypoints.size )
+	{
+		return;
+	}
+	count = int( header[ 2 ] );
+	if ( count < 0 || count > 512 || res.lines.size != count + 1 )
+	{
+		return;
+	}
+	routes = [];
+	for ( i = 1; i <= count; i++ )
+	{
+		tokens = strtok( res.lines[ i ], "," );
+		if ( tokens.size != 9 )
+		{
+			return;
+		}
+		a = int( tokens[ 0 ] );
+		b = int( tokens[ 1 ] );
+		weight = int( tokens[ 2 ] );
+		if ( a < 0 || b < 0 || a >= level.waypoints.size || b >= level.waypoints.size || weight < 1 || weight > 100 )
+		{
+			return;
+		}
+		originA = ( float_old( tokens[ 3 ] ), float_old( tokens[ 4 ] ), float_old( tokens[ 5 ] ) );
+		originB = ( float_old( tokens[ 6 ] ), float_old( tokens[ 7 ] ), float_old( tokens[ 8 ] ) );
+		if ( distancesquared( originA, level.waypoints[ a ].origin ) > 0.01 || distancesquared( originB, level.waypoints[ b ].origin ) > 0.01 )
+		{
+			return;
+		}
+		found = false;
+		for ( j = 0; j < level.waypoints[ a ].children.size; j++ )
+		{
+			if ( level.waypoints[ a ].children[ j ] == b )
+			{
+				found = true;
+				break;
+			}
+		}
+		key = a + ":" + b;
+		if ( !found || isdefined( routes[ key ] ) )
+		{
+			return;
+		}
+		routes[ key ] = weight;
+	}
+	level.learnedRoutes = routes;
+	BotBuiltinPrintConsole( "BWLEARN|loaded|" + count );
 }
 
 /*
@@ -2611,6 +2683,15 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 	{
 		edgePenalty = 12;
 	}
+	learnedInfluence = 0;
+	if ( getdvarint( "bots_learned_routes" ) && isdefined( level.learnedRoutes ) && !greedy_path )
+	{
+		learnedInfluence = getdvarint( "bots_learned_influence" );
+		if ( learnedInfluence < 0 || learnedInfluence > 50 )
+		{
+			learnedInfluence = 0;
+		}
+	}
 	open = NewHeap( ::ReverseHeapAStar ); // heap
 	openset = []; // set for quick lookup
 	closed = []; // set for quick lookup
@@ -2745,6 +2826,11 @@ AStarSearch( start, goal, team, greedy_path, failedEdges )
 				penalty += edgePenalty;
 			}
 			
+			if ( learnedInfluence > 0 && isdefined( level.learnedRoutes[ bestNode.index + ":" + child ] ) )
+			{
+				penalty += level.learnedRoutes[ bestNode.index + ":" + child ] * learnedInfluence / 10000.0;
+			}
+
 			// calc the total path we have took
 			newg = bestNode.g + distancesquared( wp.origin, childWp.origin ) * penalty; // bots on same team's path are more expensive
 			

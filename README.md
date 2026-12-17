@@ -333,3 +333,11 @@ python tools/telemetry/train.py report.json scriptdata/waypoints models
 Requires Python 3.9+ and no external dependencies. Windows and Linux use the same arguments. Models contain aggregate stance, weapon usage, movement speed, firing rates and smoothed directed waypoint transition probabilities per map and game mode. Route distributions require 20 observed departures per node; profiles require 500 samples by default. Graph SHA-256 identifies the waypoint file used for training. These are offline statistics, not yet consumed by GSC. Weapon usage is marginal, not weapon-conditioned behaviour.
 
 Options: `--min-samples`, `--min-transitions`, `--keep` (default 5), `--max-mib` (default 64). Use a dedicated model directory. Successful publication atomically writes a versioned JSON model and prunes older matching model files. Insufficient data leaves existing models unchanged. A stale `.train.lock` after an interrupted process must be removed manually after verifying no trainer is running. Source reports and logs are never deleted by this tool. Do not train concurrently with waypoint editing.
+
+### Optional learned routes
+
+Export a trained model against the exact waypoint CSVs used for training:
+
+`python tools/telemetry/deploy.py models/model-EXAMPLE.json scriptdata/waypoints scriptdata/learned`
+
+Copy the generated `scriptdata/learned` files to the server's scriptdata directory. Set `bots_learned_routes 1` and `bots_learned_influence 20` before map load. Influence is a percentage (0–50); less popular edges receive up to that much additional base cost. Greedy paths are unchanged. Missing or rejected profiles use standard navigation. Disable with `bots_learned_routes 0`; enabling requires a map reload. Export checks the full CSV SHA-256; runtime checks node count, exported edge connectivity and endpoint coordinates, not the full hash. Export at most 512 penalties per profile. Files are overwritten per map/mode; remove obsolete profiles manually. Only install trusted generated files. No Python is needed on the game server.
