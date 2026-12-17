@@ -431,7 +431,7 @@ chooseRandomPerk( perkkind, primary, primaryAtts )
 	allowOp = ( getdvarint( "bots_loadout_allow_op" ) >= 1 );
 	reasonable = getdvarint( "bots_loadout_reasonable" );
 	
-	while ( true )
+	for ( attempt = 0; attempt < 128 && perks.size; attempt++ )
 	{
 		perk = random( perks );
 		
@@ -600,6 +600,8 @@ chooseRandomPerk( perkkind, primary, primaryAtts )
 		
 		return perk;
 	}
+	
+	return undefined;
 }
 
 /*
@@ -609,7 +611,7 @@ chooseRandomCamo()
 {
 	camos = getCamos();
 	
-	while ( true )
+	for ( attempt = 0; attempt < 128 && camos.size; attempt++ )
 	{
 		camo = random( camos );
 		
@@ -620,6 +622,8 @@ chooseRandomCamo()
 		
 		return camo;
 	}
+	
+	return "none";
 }
 
 /*
@@ -631,7 +635,7 @@ chooseRandomPrimary()
 	allowOp = ( getdvarint( "bots_loadout_allow_op" ) >= 1 );
 	reasonable = getdvarint( "bots_loadout_reasonable" );
 	
-	while ( true )
+	for ( attempt = 0; attempt < 128 && primaries.size; attempt++ )
 	{
 		primary = random( primaries );
 		
@@ -688,6 +692,8 @@ chooseRandomPrimary()
 		
 		return primary;
 	}
+	
+	return undefined;
 }
 
 /*
@@ -704,7 +710,7 @@ chooseRandomSecondary( perk1 )
 	allowOp = ( getdvarint( "bots_loadout_allow_op" ) >= 1 );
 	reasonable = getdvarint( "bots_loadout_reasonable" );
 	
-	while ( true )
+	for ( attempt = 0; attempt < 128 && secondaries.size; attempt++ )
 	{
 		secondary = random( secondaries );
 		
@@ -741,6 +747,8 @@ chooseRandomSecondary( perk1 )
 		
 		return secondary;
 	}
+	
+	return undefined;
 }
 
 /*
@@ -762,7 +770,7 @@ chooseRandomAttachmentComboForGun( gun )
 		return retAtts;
 	}
 	
-	while ( true )
+	for ( attempt = 0; attempt < 128 && atts.size; attempt++ )
 	{
 		att1 = random( atts );
 		att2 = random( atts );
@@ -825,6 +833,11 @@ chooseRandomAttachmentComboForGun( gun )
 		
 		return retAtts;
 	}
+	
+	retAtts = [];
+	retAtts[ 0 ] = "none";
+	retAtts[ 1 ] = "none";
+	return retAtts;
 }
 
 /*
@@ -878,8 +891,16 @@ setClasses()
 		deathstreak = chooseRandomPerk( "perk4" );
 		tactical = chooseRandomTactical();
 		primary = chooseRandomPrimary();
+		if ( !isdefined( primary ) || !isdefined( equipment ) || !isdefined( perk3 ) || !isdefined( deathstreak ) )
+		{
+			continue;
+		}
 		primaryAtts = chooseRandomAttachmentComboForGun( primary );
 		perk1 = chooseRandomPerk( "perk1", primary, primaryAtts );
+		if ( !isdefined( perk1 ) )
+		{
+			continue;
+		}
 		
 		if ( perk1 != "specialty_bling" )
 		{
@@ -889,6 +910,10 @@ setClasses()
 		perk2 = chooseRandomPerk( "perk2", primary, primaryAtts );
 		primaryCamo = chooseRandomCamo();
 		secondary = chooseRandomSecondary( perk1 );
+		if ( !isdefined( secondary ) || !isdefined( perk2 ) )
+		{
+			continue;
+		}
 		secondaryAtts = chooseRandomAttachmentComboForGun( secondary );
 		
 		if ( perk1 != "specialty_bling" || !isdefined( self.pers[ "bots" ][ "unlocks" ][ "upgraded_specialty_bling" ] ) )
@@ -992,7 +1017,7 @@ setKillstreaks()
 	
 	i = 0;
 	
-	while ( i < chooseableStreaks )
+	for ( attempt = 0; i < chooseableStreaks && attempt < 128 && allStreaks.size; attempt++ )
 	{
 		slot = randomint( 3 );
 		
@@ -6991,7 +7016,7 @@ bot_sd_attackers_loop( data )
 	}
 	
 	// check if to plant
-	if ( timepassed < 120 && timeleft >= 90 && randomint( 100 ) < 98 )
+	if ( timepassed < 20 && timeleft >= 90 && randomint( 100 ) < 98 )
 	{
 		return;
 	}

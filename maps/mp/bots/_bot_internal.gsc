@@ -1491,11 +1491,19 @@ target_loop( obj_info )
 	
 	if ( adsAmount > 0 )
 	{
-		myFov *= 1 - self.bot_pers.skill.ads_fov_multi * adsAmount;
+		myFov += ( 1 - myFov ) * self.bot_pers.skill.ads_fov_multi * adsAmount;
+		if ( myFov > 1 )
+		{
+			myFov = 1;
+		}
+		else if ( myFov < -1 )
+		{
+			myFov = -1;
+		}
 	}
 	
 	usingRemote = self isusingremote();
-	ignoreSmoke = issubstr( self getcurrentweapon(), "_thermal_" );
+	ignoreSmoke = ( issubstr( self getcurrentweapon(), "_thermal_" ) && adsAmount >= 0.9 && !self isemped() );
 	vehEnt = undefined;
 	
 	if ( usingRemote )
@@ -1542,7 +1550,7 @@ target_loop( obj_info )
 				entOrigin += self.bot.script_target_offset;
 			}
 			
-			if ( ignoreSmoke || ( SmokeTrace( myEye, entOrigin, level.smokeradius ) ) && bullettracepassed( myEye, entOrigin, false, ent ) )
+			if ( ( ignoreSmoke || SmokeTrace( myEye, entOrigin, level.smokeradius ) ) && bullettracepassed( myEye, entOrigin, false, ent ) )
 			{
 				if ( !isObjDef )
 				{
@@ -1617,7 +1625,7 @@ target_loop( obj_info )
 					canTargetPlayer = ( ( ( isObjDef && obj.trace_time ) ||
 						getConeDotForward( player.origin, self.origin, myForward ) >= myFov )
 						
-						&& ( ignoreSmoke || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
+						&& ( ( ignoreSmoke && !player _hasperk( "specialty_coldblooded" ) ) || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
 						daDist < level.bots_maxknifedistance * 4 )
 						
 						&& player canSeePlayerBones( myEye, theTime, is_visible_engine ) );
@@ -2841,7 +2849,10 @@ doWalk( goal, dist, isScriptGoal )
 				
 				self notify( "new_static_waypoint" );
 				
-				self movetowards( level.waypoints[ self.bot.next_wp ].origin );
+				if ( !self movetowards( level.waypoints[ self.bot.next_wp ].origin ) )
+				{
+					return;
+				}
 				self.bot.last_next_wp = self.bot.next_wp;
 				self.bot.last_second_next_wp = self.bot.second_next_wp;
 				
@@ -2858,7 +2869,10 @@ doWalk( goal, dist, isScriptGoal )
 	{
 		self.bot.last_next_wp = -1;
 		self.bot.last_second_next_wp = -1;
-		self movetowards( goal ); // any better way??
+		if ( !self movetowards( goal ) )
+		{
+			return;
+		}
 	}
 	
 	self notify( "finished_goal" );
@@ -2878,7 +2892,7 @@ movetowards( goal )
 {
 	if ( !isdefined( goal ) )
 	{
-		return;
+		return false;
 	}
 	
 	self.bot.towards_goal = goal;
@@ -2901,15 +2915,12 @@ movetowards( goal )
 	{
 		self botSetMoveTo( goal );
 		
-		if ( time > 3000 )
+		if ( time >= 2000 )
 		{
 			time = 0;
 			
 			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
 			{
-				self thread knife();
-				wait 0.5;
-				
 				stucks++;
 				
 				randomDir = self getRandomLargestStafe( stucks );
@@ -2917,11 +2928,16 @@ movetowards( goal )
 				self BotNotifyBotEvent( "stuck" );
 				
 				self botSetMoveTo( randomDir );
-				wait stucks;
+				wait 0.75;
 				self stand();
 				
 				self.bot.last_next_wp = -1;
 				self.bot.last_second_next_wp = -1;
+			}
+			
+			else
+			{
+				stucks = 0;
 			}
 			
 			lastOri = self.origin;
@@ -2930,14 +2946,14 @@ movetowards( goal )
 		{
 			self thread doMantle();
 		}
-		else if ( time == 2000 )
+		else if ( time == 1250 )
 		{
 			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
 			{
 				self crouch();
 			}
 		}
-		else if ( time == 1750 )
+		else if ( time == 1500 )
 		{
 			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
 			{
@@ -2972,12 +2988,16 @@ movetowards( goal )
 		
 		if ( stucks >= 2 )
 		{
+			self.bot.towards_goal = undefined;
+			self stand();
 			self notify( "bad_path_internal" );
+			return false;
 		}
 	}
 	
 	self.bot.towards_goal = undefined;
 	self notify( "completed_move_to" );
+	return true;
 }
 
 /*

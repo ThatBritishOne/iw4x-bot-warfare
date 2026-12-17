@@ -138,6 +138,11 @@ start_random_chat()
 	{
 		wait 1;
 		
+		if ( getdvarfloat( "bots_main_chat" ) <= 0 )
+		{
+			continue;
+		}
+		
 		if ( randomint( 100 ) < 1 )
 		{
 			if ( randomint( 100 ) < 1 && isreallyalive( self ) )
