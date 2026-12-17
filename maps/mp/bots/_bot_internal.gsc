@@ -1425,6 +1425,9 @@ createTargetObj( ent, theTime )
 	obj.trace_time_time = 0;
 	obj.combat_observed = false;
 	obj.rand = randomint( 100 );
+	obj.human_react = 0;
+	if ( getdvarint( "bots_human_perception" ) )
+		obj.human_react = randomintrange( 0, 151 );
 	obj.didlook = false;
 	obj.offset = undefined;
 	obj.bone = undefined;
@@ -1606,6 +1609,22 @@ target_loop( obj_info )
 	}
 	
 	usingRemote = self isusingremote();
+	humanVision = getdvarint( "bots_human_perception" ) && !usingRemote;
+	if ( humanVision )
+	{
+		visionDot = getdvarfloat( "bots_human_vision_dot" );
+		if ( visionDot < 0 )
+			visionDot = 0;
+		if ( visionDot > 0.95 )
+			visionDot = 0.95;
+		if ( myFov < visionDot )
+			myFov = visionDot;
+		visionRange = getdvarint( "bots_human_vision_range" );
+		if ( visionRange < 512 )
+			visionRange = 512;
+		if ( visionRange > 15000 )
+			visionRange = 15000;
+	}
 	ignoreSmoke = ( issubstr( self getcurrentweapon(), "_thermal_" ) && adsAmount >= 0.9 && !self isemped() );
 	vehEnt = undefined;
 	
@@ -1723,9 +1742,9 @@ target_loop( obj_info )
 				is_visible_engine = self BotBuiltinBotIsClientVisible( player );
 				
 				// cull out expensive calls with the visibility cache from the engine
-				if ( !isdefined( is_visible_engine ) || is_visible_engine )
+				if ( ( !isdefined( is_visible_engine ) || is_visible_engine ) && ( !humanVision || daDist <= visionRange * visionRange ) )
 				{
-					canTargetPlayer = ( ( ( isObjDef && obj.trace_time ) ||
+					canTargetPlayer = ( ( ( !humanVision && isObjDef && obj.trace_time ) ||
 						getConeDotForward( player.origin, self.origin, myForward ) >= myFov )
 						
 						&& ( ( ignoreSmoke && !player _hasperk( "specialty_coldblooded" ) ) || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
@@ -1739,7 +1758,8 @@ target_loop( obj_info )
 			{
 				self.bot.target_this_frame = undefined;
 				
-				canTargetPlayer = true;
+				if ( !humanVision )
+					canTargetPlayer = true;
 			}
 			
 			if ( canTargetPlayer )
@@ -1775,6 +1795,8 @@ target_loop( obj_info )
 			continue;
 		}
 		
+		if ( humanVision && isplayer( obj.entity ) && !obj.combat_observed )
+			continue;
 		if ( theTime - obj.time < self.bot_pers.skill.init_react_time )
 		{
 			continue;
@@ -1833,6 +1855,7 @@ target_loop( obj_info )
 	if ( beforeTargetID != newTargetID )
 	{
 		self.bot.target = toBeTarget;
+		self.bot.human_target_since = theTime;
 		self notify( "new_enemy" );
 	}
 }
@@ -2118,6 +2141,20 @@ aim_loop()
 			rand = self.bot.target.rand;
 			no_trace_ads_time = self.bot_pers.skill.no_trace_ads_time;
 			reaction_time = self.bot_pers.skill.reaction_time;
+			humanAim = getdvarint( "bots_human_perception" ) && !usingRemote && isplay;
+			if ( humanAim )
+			{
+				minimum = getdvarint( "bots_human_reaction_ms" );
+				if ( minimum < 100 )
+					minimum = 100;
+				if ( minimum > 1500 )
+					minimum = 1500;
+				minimum += self.bot.target.human_react;
+				if ( reaction_time < minimum )
+					reaction_time = minimum;
+				if ( isdefined( self.bot.human_target_since ) && gettime() - self.bot.human_target_since < minimum )
+					reaction_time = 2147483647;
+			}
 			nadeAimOffset = 0;
 			
 			bone = self.bot.target.bone;
@@ -2294,7 +2331,7 @@ aim_loop()
 				
 				if ( trace_time > reaction_time )
 				{
-					if ( ( !canADS || adsAmount >= 1.0 || self inLastStand() || self getstance() == "prone" ) && ( conedot > 0.99 || dist < level.bots_maxknifedistance ) && getdvarint( "bots_play_fire" ) )
+					if ( ( !canADS || adsAmount >= 1.0 || self inLastStand() || self getstance() == "prone" ) && ( conedot > 0.99 || ( !humanAim && dist < level.bots_maxknifedistance ) ) && getdvarint( "bots_play_fire" ) )
 					{
 						self botFire( curweap );
 					}
@@ -2310,7 +2347,7 @@ aim_loop()
 		}
 	}
 	
-	if ( isdefined( self.bot.after_target ) )
+	if ( isdefined( self.bot.after_target ) && ( !getdvarint( "bots_human_perception" ) || usingRemote ) )
 	{
 		nadeAimOffset = 0;
 		last_pos = self.bot.after_target_pos;
@@ -4070,6 +4107,23 @@ bot_lookat( pos, time, vel, doAimPredict )
 	
 	Y = angleclamp180( angles[ 1 ] - myAngle[ 1 ] );
 	Y = Y / steps;
+	if ( getdvarint( "bots_human_perception" ) && !self isusingremote() )
+	{
+		turn = getdvarfloat( "bots_human_turn_rate" );
+		if ( turn < 90 )
+			turn = 90;
+		if ( turn > 720 )
+			turn = 720;
+		limit = turn * 0.05;
+		if ( X > limit )
+			X = limit;
+		if ( X < 0 - limit )
+			X = 0 - limit;
+		if ( Y > limit )
+			Y = limit;
+		if ( Y < 0 - limit )
+			Y = 0 - limit;
+	}
 	
 	for ( i = 0; i < steps; i++ )
 	{

@@ -145,6 +145,21 @@ init()
 		setdvar( "bots_combat_reload", 0 );
 	}
 	
+	if ( getdvar( "bots_human_perception" ) == "" )
+		setdvar( "bots_human_perception", 0 );
+	
+	if ( getdvar( "bots_human_vision_dot" ) == "" )
+		setdvar( "bots_human_vision_dot", 0.65 );
+	
+	if ( getdvar( "bots_human_vision_range" ) == "" )
+		setdvar( "bots_human_vision_range", 3500 );
+	
+	if ( getdvar( "bots_human_reaction_ms" ) == "" )
+		setdvar( "bots_human_reaction_ms", 300 );
+	
+	if ( getdvar( "bots_human_turn_rate" ) == "" )
+		setdvar( "bots_human_turn_rate", 300 );
+	
 	if ( getdvar( "bots_combat_cover" ) == "" )
 	{
 		setdvar( "bots_combat_cover", 0 );

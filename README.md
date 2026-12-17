@@ -408,3 +408,17 @@ Feel free to use code, host on other sites, host on servers, mod it and merge mo
 A* searches and parent reconstruction are bounded regardless of diagnostic settings. Waypoint usage is released on path replacement and cleanup, using the team that originally reserved the path. Tactical grenade selection uses a filtered pool instead of an unbounded rejection loop.
 
 These changes require in-game validation, including death, disconnect, team change, repeated path replacement and map rotation. Existing server settings and waypoint files are not changed.
+
+## Experimental human perception
+
+Opt in with `set bots_human_perception "1"` before map start. Defaults preserve legacy behaviour when disabled. Ordinary infantry player targeting uses a hard range cap and a forward cone even for previously tracked enemies; damage callbacks no longer grant automatic visibility. Existing smoke, bone visibility and skill checks remain active. Remote-controlled weapons retain their original targeting. Script-directed targets are not subject to the ordinary player scan range/cone checks.
+
+| DVAR | Default | Meaning |
+| --- | --- | --- |
+| `bots_human_perception` | 0 | Enable experimental perception and aim restrictions |
+| `bots_human_vision_dot` | 0.65 | Minimum forward dot product (about 99 degrees total cone); existing narrower skill/ADS cone remains |
+| `bots_human_vision_range` | 3500 | Maximum ordinary player detection distance in game units (512–15000) |
+| `bots_human_reaction_ms` | 300 | Minimum weighted visible time and target-switch delay, plus 0–150 ms per target; slower skill settings remain |
+| `bots_human_turn_rate` | 300 | Maximum degrees per second per pitch/yaw axis (90–720), including navigation aim |
+
+The option also removes the close-range firearm alignment bypass and automatic after-target firing for infantry. It does not implement peripheral awareness, directional damage investigation, weapon-specific vision caps, or a new memory model. Test on a separate server: rear attacks, corners, smoke, long sightlines, reacquisition, close combat, navigation and killstreaks. GSC compilation and live balance validation are required before release.
