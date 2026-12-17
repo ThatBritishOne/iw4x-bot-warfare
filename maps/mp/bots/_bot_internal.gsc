@@ -213,6 +213,10 @@ resetBotVars()
 	self.bot.second_next_wp = -1;
 	self.bot.towards_goal = undefined;
 	self.bot.astar = [];
+	self.bot.failed_edge_from = -1;
+	self.bot.failed_edge_to = -1;
+	self.bot.failed_edge_until = 0;
+	self.bot.walk_edge_from = -1;
 	self.bot.moveto = self.origin;
 	self.bot.stop_move = false;
 	self.bot.greedy_path = false;
@@ -2743,7 +2747,14 @@ initAStar( goal )
 		team = self.team;
 	}
 	
-	self.bot.astar = AStarSearch( self.origin, goal, team, self.bot.greedy_path );
+	failedFrom = -1;
+	failedTo = -1;
+	if ( self.bot.failed_edge_until > gettime() )
+	{
+		failedFrom = self.bot.failed_edge_from;
+		failedTo = self.bot.failed_edge_to;
+	}
+	self.bot.astar = AStarSearch( self.origin, goal, team, self.bot.greedy_path, failedFrom, failedTo );
 	
 	if ( isdefined( team ) )
 	{
@@ -2824,11 +2835,13 @@ doWalk( goal, dist, isScriptGoal )
 	self thread killWalkOnEvents();
 	self thread watchOnGoal( goal, dist );
 	
+	self.bot.walk_edge_from = -1;
 	current = self initAStar( goal );
 	
 	// skip waypoints we already completed to prevent rubber banding
 	if ( current > 0 && self.bot.astar[ current ] == self.bot.last_next_wp && self.bot.astar[ current - 1 ] == self.bot.last_second_next_wp )
 	{
+		self.bot.walk_edge_from = self.bot.astar[ current ];
 		current = self removeAStar();
 	}
 	
@@ -2853,6 +2866,7 @@ doWalk( goal, dist, isScriptGoal )
 				{
 					return;
 				}
+				self.bot.walk_edge_from = self.bot.next_wp;
 				self.bot.last_next_wp = self.bot.next_wp;
 				self.bot.last_second_next_wp = self.bot.second_next_wp;
 				
@@ -2863,6 +2877,7 @@ doWalk( goal, dist, isScriptGoal )
 	
 	self.bot.next_wp = -1;
 	self.bot.second_next_wp = -1;
+	self.bot.walk_edge_from = -1;
 	self notify( "finished_static_waypoints" );
 	
 	if ( distancesquared( self.origin, goal ) > dist )
@@ -2988,6 +3003,12 @@ movetowards( goal )
 		
 		if ( stucks >= 2 )
 		{
+			if ( self.bot.walk_edge_from >= 0 && self.bot.next_wp >= 0 && self.bot.walk_edge_from != self.bot.next_wp )
+			{
+				self.bot.failed_edge_from = self.bot.walk_edge_from;
+				self.bot.failed_edge_to = self.bot.next_wp;
+				self.bot.failed_edge_until = gettime() + 15000;
+			}
 			self.bot.towards_goal = undefined;
 			self stand();
 			self notify( "bad_path_internal" );
