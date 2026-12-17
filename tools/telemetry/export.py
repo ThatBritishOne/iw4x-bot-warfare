@@ -6,11 +6,11 @@ import sys
 FIELDS = ['segment', 'map', 'gametype', 'time_ms', 'connection_id', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'stance', 'weapon_class', 'recent_fire', 'life', 'ads_percent', 'on_ground', 'health']
 
 
-def export(source, destination):
+def export(source, destination, initial_context="", initial_segment=0):
     writer = csv.writer(destination)
     writer.writerow(FIELDS)
-    segment = 0
-    context = None
+    segment = initial_segment
+    context = initial_context.split("|")[2:] if initial_context else None
     accepted = rejected = 0
     for line in source:
         _, marker, payload = line.partition('BWTELEMETRY|')

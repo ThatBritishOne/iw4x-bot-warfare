@@ -268,3 +268,17 @@ Records: `BWTELEMETRY|1|start|map|gametype` and `BWTELEMETRY|1|sample|time_ms|co
 Schema 2 adds a spawn counter, ADS percentage, grounded flag and health to samples. The exporter accepts both schemas. A grounded flag is not a jump event; health samples are not damage events. Spawn counters may start at zero if a spawn notification was missed.
 
 Use a dedicated archive directory for completed CSV gzip files only. Export to a temporary CSV, check accepted/rejected counts, then compress and move the completed archive into that directory. Preview cleanup with `python3 tools/telemetry/cleanup.py /var/lib/bw-telemetry/archives`; add `--apply` to delete expired or oldest over-budget archives. Schedule hourly with cron. Default retention is 30 days and 1024 MiB of completed archives. Active logs and raw files are never deleted by this tool. Configure Docker log rotation separately (json-file max-size 20m, max-file 5; container recreation required). Rotation can discard unexported data; export frequently. No automatic in-game disk monitoring or collection pause is implemented.
+
+### Portable telemetry pipeline
+
+Python 3.9+; no Docker or third-party packages required. Enable telemetry and configure your server to retain console output in a readable log containing `BWTELEMETRY` records. Verify that the chosen game log actually contains those records; some installations require console redirection instead.
+
+Run periodically (Windows Task Scheduler or Linux cron):
+
+```sh
+python tools/telemetry/pipeline.py /path/to/console.log /path/to/telemetry/server1
+```
+
+Use a separate output directory per server and log source. Each invocation reads up to 4 MiB of complete lines, remembers its byte offset and map context, and writes compressed CSV archives. Repeated invocations on an unchanged log do not re-export samples. Defaults: 30 days, 1024 MiB compressed archives, 512 MiB minimum free space. Override with `--days`, `--max-mib`, `--min-free-mib`, `--batch-mib`. Schedule frequently enough to keep up with input. On Docker, redirect console output into a managed file or use the existing exporter on separately captured logs. Do not repeatedly append overlapping `docker logs --since` output.
+
+The collector never deletes source logs. Configure rotation separately, and retain rotated files until collected. Rotation between invocations can lose unread records; replaying overlapping files can duplicate records. The free-space guard pauses exporting, not in-game logging. Archive retention is enforced after each successful batch and before reading. A stale `.collector.lock` directory may be removed manually only after verifying no collector is running. Keep the output directory private and outside the game installation. Inform players about telemetry and retention.
