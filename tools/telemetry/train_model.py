@@ -60,6 +60,9 @@ def evaluate(net,data,device):
 
 def train(dataset,output,epochs=20,device='cpu'):
     torch.manual_seed(42); dataset=Path(dataset); output=Path(output); output.mkdir(parents=True,exist_ok=True)
+    report_path = dataset / "report.json"
+    if report_path.exists() and json.loads(report_path.read_text(encoding="utf-8")).get("cohort", "human") != "human":
+        raise ValueError("Training requires a human dataset, not baseline bot telemetry")
     tr,va,te=[load(dataset/(s+'.jsonl')) for s in ('train','validation','test')]
     net=model().to(device); opt=torch.optim.AdamW(net.parameters(),lr=.001); best=float('inf'); history=[]
     for epoch in range(epochs):

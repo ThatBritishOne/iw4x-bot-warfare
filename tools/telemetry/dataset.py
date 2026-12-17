@@ -59,7 +59,7 @@ def split_for(group):
     return 'train' if n < 80 else 'validation' if n < 90 else 'test'
 
 
-def build(archives, output, max_gap=1500):
+def build(archives, output, max_gap=1500, cohort="human"):
     files = []
     for path in Path(archives).glob('*.csv.gz'):
         match = NAME.fullmatch(path.name)
@@ -85,8 +85,14 @@ def build(archives, output, max_gap=1500):
                 with gzip.open(path, 'rt', encoding='utf-8', newline='') as source:
                     for row in csv.DictReader(source):
                         counts['rows'] += 1
+                        if (row.get('cohort') or 'human') != cohort:
+                            counts['excluded_cohort'] += 1
+                            continue
                         try:
                             obs = observation(row)
+                            if cohort == "baseline":
+                                obs["personality"] = optional(row, "personality")
+                                obs["skill"] = optional(row, "skill")
                             group = f"{gen}:{int(row['segment'])}:{row['map']}:{row['gametype']}"
                             key = (group, int(row['connection_id']))
                         except (ValueError, KeyError, TypeError):
@@ -113,7 +119,7 @@ def build(archives, output, max_gap=1500):
         finally:
             for handle in handles.values():
                 handle.close()
-        report = dict(counts=dict(counts), maps=dict(maps), archives=len(files), groups={s:len(g) for s,g in groups.items()}, max_gap_ms=max_gap, warnings=[f'No examples in {s}' for s in groups if not counts[s]])
+        report = dict(cohort=cohort, counts=dict(counts), maps=dict(maps), archives=len(files), groups={s:len(g) for s,g in groups.items()}, max_gap_ms=max_gap, warnings=[f'No examples in {s}' for s in groups if not counts[s]])
         report_path = Path(temp)/'report.json'
         report_path.write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
         for p in [*paths.values(), report_path]:
@@ -126,7 +132,8 @@ if __name__ == '__main__':
     parser.add_argument('archives')
     parser.add_argument('output')
     parser.add_argument('--max-gap-ms', type=int, default=1500)
+    parser.add_argument('--cohort', choices=['human', 'baseline'], default='human')
     args = parser.parse_args()
     if not 1 <= args.max_gap_ms <= 5000:
         parser.error('--max-gap-ms must be 1–5000')
-    print(json.dumps(build(args.archives, args.output, args.max_gap_ms), indent=2))
+    print(json.dumps(build(args.archives, args.output, args.max_gap_ms, args.cohort), indent=2))

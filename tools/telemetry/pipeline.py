@@ -63,19 +63,21 @@ def collect(args):
             stream.seek(max(0, new_offset - 256))
             new_anchor = hashlib.sha256(stream.read(min(new_offset, 256))).hexdigest()
         # Carry forward the last map marker across batches.
+        if state and state.get('baseline', False) != args.baseline:
+            raise SystemExit('Use a separate output directory for baseline telemetry.')
         context = state.get('context', '')
         segment = state.get('segment', 0)
         lines = data.decode('utf-8', errors='replace').splitlines()
         output = io.StringIO()
-        accepted, rejected = export(lines, output, initial_context=context, initial_segment=segment)
+        accepted, rejected = export(lines, output, initial_context=context, initial_segment=segment, baseline=args.baseline)
         for line in lines:
-            payload = line.partition('BWTELEMETRY|')[2].strip().split('|')
+            payload = line.partition('BWBASELINE|' if args.baseline else 'BWTELEMETRY|')[2].strip().split('|')
             if len(payload) == 4 and payload[0] in ('1', '2', '3') and payload[1] == 'start' and all(payload[2:]):
                 context = '|'.join(payload)
                 segment += 1
         generation = state.get('generation', time.time_ns())
         if not state:
-            atomic_json(state_path, dict(source=str(source), identity=identity, offset=0, anchor='', context='', segment=0, generation=generation))
+            atomic_json(state_path, dict(source=str(source), identity=identity, offset=0, anchor='', context='', segment=0, generation=generation, baseline=args.baseline))
         # Stable name for retries after archive publication but before checkpoint.
         digest = hashlib.sha256(data).hexdigest()[:20]
         name = f'{generation}-{offset}-{digest}.csv.gz'
@@ -92,7 +94,7 @@ def collect(args):
                     os.replace(temp_path, target)
                 finally:
                     temp_path.unlink(missing_ok=True)
-        atomic_json(state_path, dict(source=str(source), identity=identity, offset=new_offset, anchor=new_anchor, context=context, segment=segment, generation=generation))
+        atomic_json(state_path, dict(source=str(source), identity=identity, offset=new_offset, anchor=new_anchor, context=context, segment=segment, generation=generation, baseline=args.baseline))
         cleanup(archives, args.days, args.max_mib * 1024**2, True)
         print(f'Accepted {accepted}; rejected {rejected}; offset {new_offset}.')
     finally:
@@ -107,6 +109,7 @@ def main():
     parser.add_argument('--max-mib', type=int, default=1024)
     parser.add_argument('--min-free-mib', type=int, default=512)
     parser.add_argument('--batch-mib', type=int, default=4)
+    parser.add_argument('--baseline', action='store_true')
     args = parser.parse_args()
     if min(args.days, args.max_mib, args.min_free_mib, args.batch_mib) < 1:
         parser.error('Limits must be positive.')

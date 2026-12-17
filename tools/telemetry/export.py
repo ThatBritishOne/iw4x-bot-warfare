@@ -6,14 +6,14 @@ import sys
 FIELDS = ['segment', 'map', 'gametype', 'time_ms', 'connection_id', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'stance', 'weapon_class', 'recent_fire', 'life', 'ads_percent', 'on_ground', 'health', 'pitch_cd', 'yaw_cd', 'attack_pressed', 'weapon']
 
 
-def export(source, destination, initial_context="", initial_segment=0):
+def export(source, destination, initial_context="", initial_segment=0, baseline=False):
     writer = csv.writer(destination)
-    writer.writerow(FIELDS)
+    writer.writerow(FIELDS + (["cohort", "personality", "skill"] if baseline else []))
     segment = initial_segment
     context = initial_context.split("|")[2:] if initial_context else None
     accepted = rejected = 0
     for line in source:
-        _, marker, payload = line.partition('BWTELEMETRY|')
+        _, marker, payload = line.partition('BWBASELINE|' if baseline else 'BWTELEMETRY|')
         if not marker:
             continue
         version, _, payload = payload.partition('|')
@@ -24,6 +24,17 @@ def export(source, destination, initial_context="", initial_segment=0):
         if len(parts) == 3 and parts[0] == 'start' and all(parts[1:]):
             segment += 1
             context = parts[1:]
+            continue
+        metadata = []
+        if baseline and version == '3' and len(parts) == 22:
+            try:
+                metadata = ['baseline', int(parts[-2]), int(parts[-1])]
+            except ValueError:
+                rejected += 1
+                continue
+            parts = parts[:-2]
+        if baseline and not metadata:
+            rejected += 1
             continue
         if context is None or len(parts) != {'1': 12, '2': 16, '3': 20}[version] or parts[0] != 'sample':
             rejected += 1
@@ -46,7 +57,7 @@ def export(source, destination, initial_context="", initial_segment=0):
         except ValueError:
             rejected += 1
             continue
-        writer.writerow([segment, *context, *values, parts[9], parts[10], fire, *extra, *motion])
+        writer.writerow([segment, *context, *values, parts[9], parts[10], fire, *extra, *motion, *metadata])
         accepted += 1
     return accepted, rejected
 

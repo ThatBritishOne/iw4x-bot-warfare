@@ -76,6 +76,9 @@ init()
 		setdvar( "bots_telemetry", 0 );
 	}
 
+	if ( getdvar( "bots_telemetry_baseline" ) == "" )
+		setdvar( "bots_telemetry_baseline", 0 );
+
 	if ( getdvar( "bots_telemetry_extended" ) == "" )
 		setdvar( "bots_telemetry_extended", 0 );
 
@@ -1723,12 +1726,15 @@ telemetryLoop()
 	level.bw_telemetry_next_id = 0;
 	level.bw_telemetry_active = false;
 	level.bw_telemetry_version = 2;
+	level.bw_baseline_active = false;
+	level.bw_baseline_next = 0;
 
 	for ( ;; )
 	{
 		if ( !getdvarint( "bots_telemetry" ) )
 		{
 			level.bw_telemetry_active = false;
+			level.bw_baseline_active = false;
 			wait 1;
 			continue;
 		}
@@ -1752,22 +1758,39 @@ telemetryLoop()
 		if ( interval > 5000 )
 			interval = 5000;
 
+		baseline = getdvarint( "bots_telemetry_baseline" );
+		if ( baseline && !level.bw_baseline_active )
+		{
+			BotBuiltinPrintConsole( "BWBASELINE|3|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
+			level.bw_baseline_next = 0;
+		}
+		level.bw_baseline_active = baseline;
+		baselineDue = baseline && gettime() >= level.bw_baseline_next;
+		if ( baselineDue )
+			level.bw_baseline_next = gettime() + 1000;
+
 		for ( i = 0; i < level.players.size; i++ )
 		{
 			player = level.players[ i ];
-			if ( !isdefined( player ) || !isdefined( player.pers ) || player is_bot() )
+			if ( !isdefined( player ) || !isdefined( player.pers ) )
 				continue;
 			if ( !isdefined( player.sessionstate ) || player.sessionstate != "playing" || !isreallyalive( player ) )
 				continue;
 
-			player telemetrySample();
+			if ( player is_bot() )
+			{
+				if ( baselineDue )
+					player telemetrySample( true );
+			}
+			else
+				player telemetrySample( false );
 		}
 
 		wait interval / 1000.0;
 	}
 }
 
-telemetrySample()
+telemetrySample( baseline )
 {
 	if ( !isdefined( self.bw_telemetry_id ) )
 	{
@@ -1796,8 +1819,15 @@ telemetrySample()
 	ground = 0;
 	if ( self isonground() )
 		ground = 1;
-	record = "BWTELEMETRY|" + level.bw_telemetry_version + "|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health;
-	if ( level.bw_telemetry_version == 3 )
+	marker = "BWTELEMETRY|";
+	version = level.bw_telemetry_version;
+	if ( baseline )
+	{
+		marker = "BWBASELINE|";
+		version = 3;
+	}
+	record = marker + version + "|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health;
+	if ( version == 3 )
 	{
 		angles = self getplayerangles();
 		attack = 0;
@@ -1806,6 +1836,19 @@ telemetrySample()
 		if ( !isdefined( weap ) )
 			weap = "none";
 		record += "|" + int( angles[ 0 ] * 100 ) + "|" + int( angles[ 1 ] * 100 ) + "|" + attack + "|" + weap;
+	}
+	if ( baseline )
+	{
+		profile = -1;
+		skill = -1;
+		if ( isdefined( self.bot_pers ) )
+		{
+			if ( isdefined( self.bot_pers.personality ) )
+				profile = self.bot_pers.personality;
+			if ( isdefined( self.bot_pers.skill ) && isdefined( self.bot_pers.skill.base ) )
+				skill = self.bot_pers.skill.base;
+		}
+		record += "|" + profile + "|" + skill;
 	}
 	BotBuiltinPrintConsole( record );
 }
