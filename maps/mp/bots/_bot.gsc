@@ -159,6 +159,18 @@ init()
 	
 	if ( getdvar( "bots_human_turn_rate" ) == "" )
 		setdvar( "bots_human_turn_rate", 300 );
+
+	if ( getdvar( "bots_human_memory_ms" ) == "" )
+		setdvar( "bots_human_memory_ms", 3000 );
+
+	if ( getdvar( "bots_human_peripheral" ) == "" )
+		setdvar( "bots_human_peripheral", 1 );
+
+	if ( getdvar( "bots_human_partial_visibility" ) == "" )
+		setdvar( "bots_human_partial_visibility", 1 );
+
+	if ( getdvar( "bots_human_weapon_vision" ) == "" )
+		setdvar( "bots_human_weapon_vision", 1 );
 	
 	if ( getdvar( "bots_combat_cover" ) == "" )
 	{

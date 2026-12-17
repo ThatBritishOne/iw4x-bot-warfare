@@ -247,6 +247,16 @@ adaptiveRetreatHealth( base )
 */
 onDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc, timeOffset )
 {
+	if ( getdvarint( "bots_human_perception" ) && isdefined( self.bot ) && isdefined( eAttacker ) && isplayer( eAttacker ) && eAttacker != self && isdefined( vDir ) )
+	{
+		if ( ( !level.teambased || eAttacker.team != self.team ) && lengthsquared( vDir ) > 0.01 )
+		{
+			direction = vectornormalize( vDir );
+			pos = self geteye() - direction * 512;
+			pos += ( randomintrange( -96, 97 ), randomintrange( -96, 97 ), 0 );
+			self humanNotice( pos, 2 );
+		}
+	}
 	if ( getdvarint( "bots_combat_danger_memory" ) && iDamage >= 25 && isdefined( self.bot ) )
 	{
 		self.bot.combat_danger_pos = self.origin;
@@ -259,6 +269,10 @@ onDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoin
 */
 resetBotVars()
 {
+	self.bot.human_notice_pos = undefined;
+	self.bot.human_notice_until = 0;
+	self.bot.human_notice_priority = 0;
+	self.bot.human_target_since = 0;
 	self.bot.script_target = undefined;
 	self.bot.script_target_offset = undefined;
 	self.bot.targets = [];
@@ -1425,6 +1439,7 @@ createTargetObj( ent, theTime )
 	obj.trace_time_time = 0;
 	obj.combat_observed = false;
 	obj.rand = randomint( 100 );
+	obj.human_visible_ms = 0;
 	obj.human_react = 0;
 	if ( getdvarint( "bots_human_perception" ) )
 		obj.human_react = randomintrange( 0, 151 );
@@ -1501,6 +1516,7 @@ targetObjUpdateTraced( obj, daDist, lastSeenPos, theTime, isScriptObj, usingRemo
 	}
 	
 	obj.no_trace_time = 0;
+	obj.human_visible_ms += int( deltaTime * timeMulti );
 	obj.trace_time += int( deltaTime * timeMulti );
 	obj.dist = daDist;
 	obj.last_seen_pos = lastSeenPos;
@@ -1515,6 +1531,11 @@ targetObjUpdateTraced( obj, daDist, lastSeenPos, theTime, isScriptObj, usingRemo
 */
 targetObjUpdateNoTrace( obj, deltaTime )
 {
+	if ( !obj.no_trace_time )
+	{
+		obj.human_visible_ms = 0;
+		obj.human_react = randomintrange( 0, 151 );
+	}
 	obj.no_trace_time += deltaTime;
 	obj.trace_time = 0;
 	obj.didlook = false;
@@ -1610,6 +1631,7 @@ target_loop( obj_info )
 	
 	usingRemote = self isusingremote();
 	humanVision = getdvarint( "bots_human_perception" ) && !usingRemote;
+	visionRange = 15000;
 	if ( humanVision )
 	{
 		visionDot = getdvarfloat( "bots_human_vision_dot" );
@@ -1624,6 +1646,8 @@ target_loop( obj_info )
 			visionRange = 512;
 		if ( visionRange > 15000 )
 			visionRange = 15000;
+		if ( getdvarint( "bots_human_weapon_vision" ) )
+			visionRange = self humanWeaponRange( visionRange );
 	}
 	ignoreSmoke = ( issubstr( self getcurrentweapon(), "_thermal_" ) && adsAmount >= 0.9 && !self isemped() );
 	vehEnt = undefined;
@@ -1751,6 +1775,10 @@ target_loop( obj_info )
 						daDist < level.bots_maxknifedistance * 4 )
 						
 						&& player canSeePlayerBones( myEye, theTime, is_visible_engine ) );
+					if ( humanVision && getdvarint( "bots_human_partial_visibility" ) && canTargetPlayer )
+						canTargetPlayer = checkTraceForBone( myEye, player gettagorigin( "j_head" ) ) || checkTraceForBone( myEye, player gettagorigin( "j_spineupper" ) );
+					if ( humanVision && !canTargetPlayer && !hasTarget && getdvarint( "bots_human_peripheral" ) && daDist < 1200 * 1200 && getConeDotForward( player.origin, self.origin, myForward ) >= 0.15 && getConeDotForward( player.origin, self.origin, myForward ) < myFov && lengthsquared( player getvelocity() ) > 6400 && SmokeTrace( myEye, player.origin, level.smokeradius ) && checkTraceForBone( myEye, player gettagorigin( "j_spineupper" ) ) )
+						self humanNotice( player.origin + ( randomintrange( -64, 65 ), randomintrange( -64, 65 ), 40 ), 1 );
 				}
 			}
 			
@@ -1782,7 +1810,7 @@ target_loop( obj_info )
 				
 				self targetObjUpdateNoTrace( obj, deltaTime );
 				
-				if ( obj.no_trace_time > self.bot_pers.skill.remember_time )
+				if ( obj.no_trace_time > self.bot_pers.skill.remember_time || ( humanVision && obj.no_trace_time > ( self humanMemoryTime() ) ) )
 				{
 					self.bot.targets[ key ] = undefined;
 					continue;
@@ -2150,6 +2178,8 @@ aim_loop()
 				if ( minimum > 1500 )
 					minimum = 1500;
 				minimum += self.bot.target.human_react;
+				if ( self.bot.target.human_visible_ms < minimum )
+					reaction_time = 2147483647;
 				if ( reaction_time < minimum )
 					reaction_time = minimum;
 				if ( isdefined( self.bot.human_target_since ) && gettime() - self.bot.human_target_since < minimum )
@@ -2180,14 +2210,14 @@ aim_loop()
 				}
 			}
 			
-			if ( no_trace_time && ( !isdefined( self.bot.after_target ) || self.bot.after_target != target ) )
+			if ( no_trace_time && ( humanAim || !isdefined( self.bot.after_target ) || self.bot.after_target != target ) )
 			{
 				if ( no_trace_time > no_trace_ads_time && !usingRemote )
 				{
 					if ( isplay )
 					{
 						// better room to nade? cook time function with dist?
-						if ( !self.bot.isfraggingafter && !self.bot.issmokingafter && getdvarint( "bots_play_nade" ) )
+						if ( !humanAim && !self.bot.isfraggingafter && !self.bot.issmokingafter && getdvarint( "bots_play_nade" ) )
 						{
 							nade = self getValidGrenade();
 							
@@ -2259,7 +2289,10 @@ aim_loop()
 					}
 					else
 					{
-						self thread bot_lookat( aimpos, aimspeed, target getvelocity(), true );
+						if ( humanAim )
+							self thread bot_lookat( aimpos, aimspeed );
+						else
+							self thread bot_lookat( aimpos, aimspeed, target getvelocity(), true );
 					}
 				}
 				else
@@ -2336,7 +2369,7 @@ aim_loop()
 						self botFire( curweap );
 					}
 					
-					if ( isplay )
+					if ( isplay && !humanAim )
 					{
 						self thread start_bot_after_target( target );
 					}
@@ -2430,6 +2463,11 @@ aim_loop()
 	else if ( !usingRemote )
 	{
 		lookat = undefined;
+		if ( getdvarint( "bots_human_perception" ) && isdefined( self.bot.human_notice_pos ) && gettime() < self.bot.human_notice_until && !self.bot.climbing && !self.bot.prio_objective )
+		{
+			self thread bot_lookat( self.bot.human_notice_pos, aimspeed );
+			return;
+		}
 		
 		if ( self.bot.second_next_wp != -1 && !self.bot.issprinting && !self.bot.climbing )
 		{
@@ -4219,4 +4257,43 @@ learnedCrouchChance( chance )
 	if ( influence < 1 || influence > 50 )
 		return chance;
 	return int( chance + ( level.learnedCombat[ class ] - chance ) * influence / 100.0 );
+}
+
+/* A notice is an approximate look direction, never a target or firing permission. */
+humanNotice( pos, priority )
+{
+	if ( !isdefined( self.bot.human_notice_until ) )
+		return;
+	if ( gettime() < self.bot.human_notice_until && priority <= self.bot.human_notice_priority )
+		return;
+	self.bot.human_notice_pos = pos;
+	self.bot.human_notice_until = gettime() + 700;
+	self.bot.human_notice_priority = priority;
+}
+
+humanMemoryTime()
+{
+	ms = getdvarint( "bots_human_memory_ms" );
+	if ( ms < 500 )
+		ms = 500;
+	if ( ms > 5000 )
+		ms = 5000;
+	return ms;
+}
+
+humanWeaponRange( range )
+{
+	weap = self getcurrentweapon();
+	if ( weap == "none" )
+		return range;
+	switch ( weaponclass( weap ) )
+	{
+		case "spread":
+		case "pistol":
+			return int( range * 0.65 );
+		case "smg":
+			return int( range * 0.8 );
+		default:
+			return range;
+	}
 }

@@ -14,9 +14,11 @@ This fork focuses on more believable bots, improved navigation, tactical behavio
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Experimental gameplay](#experimental-gameplay)
-- [Performance](#performance)
+- [Human perception](#human-perception)
+- [Performance and stability](#performance-and-stability)
 - [Telemetry and learning](#telemetry-and-learning)
 - [Waypoints](#waypoints)
+- [Release validation](#release-validation)
 - [Changelog](#changelog)
 - [Credits](#credits)
 
@@ -34,6 +36,10 @@ This fork focuses on more believable bots, improved navigation, tactical behavio
 
 ### Fork improvements
 
+- Optional human-like perception: restricted vision, reaction delays, controlled turning, peripheral awareness and short-term enemy memory.
+- Navigation resource cleanup, bounded pathfinding and console-only stability diagnostics.
+- Adaptive encounter behaviour and limited team danger awareness.
+
 - Failed-edge memory and navigation recovery.
 - Optional cover, flanking, retreat, hearing and tactical personalities.
 - Optional player telemetry, offline statistical training and learned route and crouch preferences.
@@ -46,6 +52,24 @@ This fork focuses on more believable bots, improved navigation, tactical behavio
 3. For a packaged release, copy the contents of `Move files to root of MW2 folder` into the MW2 installation directory. The expected mod path is `mods/mp_bots/z_svr_bots.iwd`.
 4. For a dedicated server, set `fs_game` to `mods/mp_bots`. For local play, select `mp_bots` from the Mods menu and launch it.
 5. Start a map.
+
+### Quick start: human-like bots
+
+For an experimental test server, add the following to your server configuration before starting a map. These are suggested settings, not a built-in preset. Existing difficulty settings still apply.
+
+```cfg
+set bots_human_perception "1"
+set bots_human_vision_dot "0.65"
+set bots_human_vision_range "3500"
+set bots_human_reaction_ms "300"
+set bots_human_turn_rate "300"
+set bots_human_weapon_vision "1"
+set bots_human_partial_visibility "1"
+set bots_human_peripheral "1"
+set bots_human_memory_ms "3000"
+```
+
+See [Human perception](#human-perception) for details and limitations.
 
 ### In-game menu
 
@@ -155,7 +179,7 @@ Cover search samples at most eight adjacent waypoints per attempt, with a five-s
 
 Flanking uses existing target memory, avoids the last selected approach per life, and favours closer approaches for shotguns. It does not guarantee a successful flank. Both options require runtime testing.
 
-### Retreat and combat diagnostics
+#### Retreat and combat diagnostics
 
 | DVAR | Default | Description |
 | --- | --- | --- |
@@ -164,7 +188,7 @@ Flanking uses existing target memory, avoids the last selected approach per life
 
 Retreat requires a previously observed target and at most 1.5 seconds without trace. It respects scripted objectives and does not guarantee escape. Logs record selections, not outcomes. Flanking also requires a previous observation. All features require runtime testing.
 
-### Tactical awareness
+#### Tactical awareness
 
 All options default to 0 (disabled). Enable separately for testing.
 
@@ -183,11 +207,11 @@ Hearing is a distance-based approximation, not an engine acoustic simulation; su
 
 Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defensive (more crouching and camping), tactical (more strafing and grenade attempts), objective (less camping), support (more teammate following), opportunist (more sprinting and grenade attempts). These are probability biases, not new objective or flank planners. Runtime validation required.
 
-### Tactical personalities
+#### Tactical personalities
 
 `bots_personality_tactics` (default 0) additionally requires `bots_personality 1`. It scales existing cover/flank attempt cooldowns, critical retreat health and ordinary waypoint camping duration by profile. Combat features still require their respective DVARs. Balanced bots retain the original values. No aim, skill or scripted objective settings are changed. Cooldowns affect attempt eligibility, not guaranteed tactical success. Runtime validation required.
 
-### Natural tactical variation
+#### Natural tactical variation
 
 `bots_personality_natural` (default 0) requires `bots_personality 1`. It varies cover and flank cooldowns by a fixed per-life factor of 85–115%, biases flank scoring towards weapon/profile preferred distances, and avoids the last four selected tactical destinations for eight seconds. Existing combat feature switches still apply. Memory tracks selections, not outcomes; it can temporarily exclude useful cover. Runtime validation required.
 
@@ -204,9 +228,51 @@ Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defen
 
 Encounter biases expire after 15 seconds for kills and 30 seconds for deaths. Team memory holds one location per team for 15 seconds; it does not share enemy positions or aim targets. Neither feature adds threads, traces or waypoint searches. These are heuristics, not reinforcement learning. Runtime testing is required.
 
-## Performance
+### Human perception
 
-### Bounded tactical searches and combat events
+Opt in with `set bots_human_perception "1"` before map start. Defaults preserve legacy behaviour when disabled. Ordinary infantry player targeting uses a hard range cap and a forward cone even for previously tracked enemies; damage callbacks no longer grant automatic visibility. Existing smoke, bone visibility and skill checks remain active. Remote-controlled weapons retain their original targeting. Script-directed targets are not subject to the ordinary player scan range/cone checks.
+
+| DVAR | Default | Meaning |
+| --- | --- | --- |
+| `bots_human_perception` | 0 | Enable experimental perception and aim restrictions |
+| `bots_human_vision_dot` | 0.65 | Minimum forward dot product (about 99 degrees total cone); existing narrower skill/ADS cone remains |
+| `bots_human_vision_range` | 3500 | Maximum ordinary player detection distance in game units (512–15000) |
+| `bots_human_reaction_ms` | 300 | Minimum weighted visible time and target-switch delay, plus 0–150 ms per target; slower skill settings remain |
+| `bots_human_turn_rate` | 300 | Maximum degrees per second per pitch/yaw axis (90–720), including navigation aim |
+
+The option also removes the close-range firearm alignment bypass and automatic after-target firing for infantry. The advanced options below extend this behaviour. Test on a separate server: rear attacks, corners, smoke, long sightlines, reacquisition, close combat, navigation and killstreaks. GSC compilation and live balance validation are required before release.
+
+#### Advanced perception
+
+With human perception enabled, these additional settings apply:
+
+| DVAR | Default | Effect |
+| --- | --- | --- |
+| `bots_human_weapon_vision` | 1 | Pistols/shotguns use 65% and SMGs 80% of the configured detection cap |
+| `bots_human_partial_visibility` | 1 | Require a visible head or upper torso; ankle-only visibility is insufficient |
+| `bots_human_peripheral` | 1 | Nearby moving enemies outside direct vision may prompt an approximate look direction, not a firing target |
+| `bots_human_memory_ms` | 3000 | Cap lost-target memory (500–5000 ms), preserving shorter skill limits |
+
+Damage direction can prompt an approximate look direction without granting visibility. Reacquisition requires fresh visibility time. Human infantry aiming disables velocity prediction and blind after-target firing/grenade selection. Existing approximate sound investigation remains unchanged. Remote and script targeting retain their special handling. Damage direction sign, trace behaviour and gameplay balance require engine validation.
+
+#### Validation checklist
+
+- Compare enabled/disabled on identical maps and bot skill; test rear damage, peripheral movement, ankle-only exposure, short peeks, repeated LOS loss and weapon range boundaries.
+- Verify damage direction points toward incoming fire, not away; verify navigation, objective scripts and remote weapons still work.
+- Check compile/runtime logs, map rotation, CPU, memory and BWPERF before wider deployment.
+- Disable `bots_human_perception` to return to legacy targeting if regressions occur.
+
+## Performance and stability
+
+### Stability diagnostics and navigation safeguards
+
+`bots_main_diag` defaults to `0`. Set it to `1` for console-only `BWDIAG` map initialization, five-second heartbeat, stall warnings and periodic population census. This implementation does not write separate diagnostic files; `bots_main_diag_file` is not used. All new combat, navigation, personality, performance and telemetry records use the registered console builtin rather than developer-script printing.
+
+A* searches and parent reconstruction are bounded regardless of diagnostic settings. Waypoint usage is released on path replacement and cleanup, using the team that originally reserved the path. Tactical grenade selection uses a filtered pool instead of an unbounded rejection loop.
+
+These changes require in-game validation, including death, disconnect, team change, repeated path replacement and map rotation. Existing server settings and waypoint files are not changed.
+
+### Tactical search budgets and combat events
 
 - `bots_telemetry_events` (default 0): requires `bots_telemetry 1`. Logs human-versus-human damage/death callback observations after both players have a sample ID.
 - `bots_telemetry_event_limit` (default 32, clamped 1–64): shared event allowance per one-second window. Excess events are dropped, never queued.
@@ -229,15 +295,15 @@ Benchmark on a test server before enabling advanced settings. Compare identical 
 
 Telemetry is optional. The offline tools support Python 3.9+ on Windows and Linux without third-party packages.
 
-### Player telemetry (schema 1)
+### Player telemetry (schema 1 compatibility)
 
 Disabled by default. Set `bots_telemetry 1` to collect human gameplay samples in the server console; `bots_telemetry_ms` defaults to 1000 and is clamped to 500–5000 ms. Notify players before enabling and restrict access to logs. Use a short retention period. Samples are pseudonymous, not guaranteed anonymous: a map-local connection number links observations. No names, GUIDs, IP addresses or chat are emitted by this collector. Other server logs may contain those details.
 
-Records: `BWTELEMETRY|1|start|map|gametype` and `BWTELEMETRY|1|sample|time_ms|connection_id|x|y|z|vx|vy|vz|stance|weapon_class|recent_fire`. Positions and velocities are integer game units. Recent fire is the existing one-second firing flag, not an exact shot count. No waypoint lookup, traces or inference are performed. Map changes or re-enabling produce a start marker. IDs are map-local and must not be joined across sessions. Export one server log at a time with `python tools/telemetry/export.py input.log output.csv`. Sample collection itself does not change live behaviour. Runtime validation required.
+Legacy schema 1 records: `BWTELEMETRY|1|start|map|gametype` and `BWTELEMETRY|1|sample|time_ms|connection_id|x|y|z|vx|vy|vz|stance|weapon_class|recent_fire`. Positions and velocities are integer game units. Recent fire is the existing one-second firing flag, not an exact shot count. No waypoint lookup, traces or inference are performed. Map changes or re-enabling produce a start marker. IDs are map-local and must not be joined across sessions. Export one server log at a time with `python tools/telemetry/export.py input.log output.csv`. Sample collection itself does not change live behaviour. Runtime validation required.
 
 ### Extended telemetry and retention (schema 2)
 
-Schema 2 adds a spawn counter, ADS percentage, grounded flag and health to samples. The exporter accepts both schemas. A grounded flag is not a jump event; health samples are not damage events. Spawn counters may start at zero if a spawn notification was missed.
+Schema 2 extends schema 1 with a spawn counter, ADS percentage, grounded flag and health to samples. The exporter accepts both schemas. A grounded flag is not a jump event; health samples are not damage events. Spawn counters may start at zero if a spawn notification was missed.
 
 Use a dedicated archive directory for completed CSV gzip files only. Export to a temporary CSV, check accepted/rejected counts, then compress and move the completed archive into that directory. Preview cleanup with `python3 tools/telemetry/cleanup.py /var/lib/bw-telemetry/archives`; add `--apply` to delete expired or oldest over-budget archives. Schedule hourly with cron. Default retention is 30 days and 1024 MiB of completed archives. Active logs and raw files are never deleted by this tool. Configure Docker log rotation separately (json-file max-size 20m, max-file 5; container recreation required). Rotation can discard unexported data; export frequently. No automatic in-game disk monitoring or collection pause is implemented.
 
@@ -323,6 +389,15 @@ See [performance and stability testing](tools/performance/TESTING.md). The porta
 
 ## Changelog
 
+### Fork development highlights
+
+- Human perception and reaction limits, with optional weapon-specific vision and target memory.
+- Tactical combat, personalities and adaptive behaviour.
+- Navigation recovery, bounded searches and stability diagnostics.
+- Optional telemetry and offline statistical learning.
+
+These are development changes, not a validated public release.
+
 ### Upstream release history
 
 - v2.3.0
@@ -400,25 +475,3 @@ Fork maintained by [ThatBritishOne](https://github.com/ThatBritishOne). Original
 
 Feel free to use code, host on other sites, host on servers, mod it and merge mods with it, just give credit where credit is due!
 	-INeedGames/INeedBot(s) @ ineedbots@outlook.com
-
-### Stability diagnostics and navigation safeguards
-
-`bots_main_diag` defaults to `0`. Set it to `1` for console-only `BWDIAG` map initialization, five-second heartbeat, stall warnings and periodic population census. This implementation does not write separate diagnostic files; `bots_main_diag_file` is not used. All new combat, navigation, personality, performance and telemetry records use the registered console builtin rather than developer-script printing.
-
-A* searches and parent reconstruction are bounded regardless of diagnostic settings. Waypoint usage is released on path replacement and cleanup, using the team that originally reserved the path. Tactical grenade selection uses a filtered pool instead of an unbounded rejection loop.
-
-These changes require in-game validation, including death, disconnect, team change, repeated path replacement and map rotation. Existing server settings and waypoint files are not changed.
-
-## Experimental human perception
-
-Opt in with `set bots_human_perception "1"` before map start. Defaults preserve legacy behaviour when disabled. Ordinary infantry player targeting uses a hard range cap and a forward cone even for previously tracked enemies; damage callbacks no longer grant automatic visibility. Existing smoke, bone visibility and skill checks remain active. Remote-controlled weapons retain their original targeting. Script-directed targets are not subject to the ordinary player scan range/cone checks.
-
-| DVAR | Default | Meaning |
-| --- | --- | --- |
-| `bots_human_perception` | 0 | Enable experimental perception and aim restrictions |
-| `bots_human_vision_dot` | 0.65 | Minimum forward dot product (about 99 degrees total cone); existing narrower skill/ADS cone remains |
-| `bots_human_vision_range` | 3500 | Maximum ordinary player detection distance in game units (512–15000) |
-| `bots_human_reaction_ms` | 300 | Minimum weighted visible time and target-switch delay, plus 0–150 ms per target; slower skill settings remain |
-| `bots_human_turn_rate` | 300 | Maximum degrees per second per pitch/yaw axis (90–720), including navigation aim |
-
-The option also removes the close-range firearm alignment bypass and automatic after-target firing for infantry. It does not implement peripheral awareness, directional damage investigation, weapon-specific vision caps, or a new memory model. Test on a separate server: rear attacks, corners, smoke, long sightlines, reacquisition, close combat, navigation and killstreaks. GSC compilation and live balance validation are required before release.
