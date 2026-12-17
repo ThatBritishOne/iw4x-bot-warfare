@@ -755,6 +755,7 @@ onPlayerConnect()
 		
 		player thread onGrenadeFire();
 		player thread onWeaponFired();
+		player thread telemetryLifeWatcher();
 		
 		player thread connected();
 	}
@@ -1621,7 +1622,7 @@ telemetryLoop()
 		if ( !level.bw_telemetry_active )
 		{
 			level.bw_telemetry_active = true;
-			println( "BWTELEMETRY|1|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
+			println( "BWTELEMETRY|2|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
 		}
 
 		interval = getdvarint( "bots_telemetry_ms" );
@@ -1667,5 +1668,23 @@ telemetrySample()
 		firing = 1;
 
 	stance = self getstance();
-	println( "BWTELEMETRY|1|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing );
+	life = 0;
+	if ( isdefined( self.bw_telemetry_life ) )
+		life = self.bw_telemetry_life;
+	ads = int( self playerads() * 100 );
+	ground = 0;
+	if ( self isonground() )
+		ground = 1;
+	println( "BWTELEMETRY|2|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health );
+}
+
+telemetryLifeWatcher()
+{
+	self endon( "disconnect" );
+	self.bw_telemetry_life = 0;
+	for ( ;; )
+	{
+		self waittill( "spawned_player" );
+		self.bw_telemetry_life++;
+	}
 }
