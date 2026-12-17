@@ -188,6 +188,11 @@ onKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc,
 */
 onDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon, vPoint, vDir, sHitLoc, timeOffset )
 {
+	if ( getdvarint( "bots_combat_danger_memory" ) && iDamage >= 25 && isdefined( self.bot ) )
+	{
+		self.bot.combat_danger_pos = self.origin;
+		self.bot.combat_danger_time = gettime();
+	}
 }
 
 /*
@@ -232,6 +237,11 @@ resetBotVars()
 	self.bot.combat_flank_last = undefined;
 	self.bot.combat_nade_time = -8000;
 	self.bot.combat_retreat_time = -6000;
+	self.bot.combat_hearing_time = -5000;
+	self.bot.combat_sound_seen = -1;
+	self.bot.combat_danger_pos = undefined;
+	self.bot.combat_danger_time = -10000;
+	self.bot.combat_spacing_time = -6000;
 	self.bot.isreloading = false;
 	self.bot.issprinting = false;
 	self.bot.isfragging = false;
@@ -2558,6 +2568,85 @@ killWalkCauseNoWaypoints()
 }
 
 /*
+	Check a bounded set of recently observed threats, never live hidden origins.
+*/
+combatCoverExposed( pos, threat )
+{
+	if ( bullettracepassed( threat + ( 0, 0, 40 ), pos + ( 0, 0, 40 ), false, self ) )
+	{
+		return true;
+	}
+	if ( !getdvarint( "bots_combat_multi_cover" ) )
+	{
+		return false;
+	}
+	keys = getarraykeys( self.bot.targets );
+	checked = 0;
+	for ( j = 0; j < keys.size && checked < 3; j++ )
+	{
+		obj = self.bot.targets[ keys[ j ] ];
+		if ( !isdefined( obj ) || !isdefined( obj.entity ) || !isplayer( obj.entity ) || !obj.combat_observed || gettime() - obj.trace_time_time > 2000 )
+		{
+			continue;
+		}
+		if ( distancesquared( obj.last_seen_pos, threat ) < 32 * 32 )
+		{
+			continue;
+		}
+		checked++;
+		if ( bullettracepassed( obj.last_seen_pos + ( 0, 0, 40 ), pos + ( 0, 0, 40 ), false, self ) )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+	Investigate a coarse sound location without setting an aim target.
+*/
+combatSoundGoal()
+{
+	if ( !level.waypoints.size || self.bot.prio_objective || self.bot.climbing || self inLastStand() )
+	{
+		return undefined;
+	}
+	best = undefined;
+	bestDist = 768 * 768;
+	for ( j = 0; j < level.players.size; j++ )
+	{
+		player = level.players[ j ];
+		if ( player == self || player.sessionstate != "playing" || !isreallyalive( player ) || ( level.teambased && self.team == player.team ) )
+		{
+			continue;
+		}
+		if ( !isdefined( player.bots_sound_time ) || !isdefined( player.bots_sound_pos ) || player.bots_sound_time <= self.bot.combat_sound_seen || gettime() - player.bots_sound_time > 1500 )
+		{
+			continue;
+		}
+		d = distancesquared( self.origin, player.bots_sound_pos );
+		if ( d < bestDist )
+		{
+			best = player;
+			bestDist = d;
+		}
+	}
+	if ( !isdefined( best ) )
+	{
+		return undefined;
+	}
+	self.bot.combat_sound_seen = best.bots_sound_time;
+	pos = best.bots_sound_pos;
+	pos = ( int( pos[ 0 ] / 256 ) * 256 + randomintrange( -128, 129 ), int( pos[ 1 ] / 256 ) * 256 + randomintrange( -128, 129 ), pos[ 2 ] );
+	wp = getNearestWaypoint( pos );
+	if ( !isdefined( wp ) || wp < 0 || wp >= level.waypoints.size )
+	{
+		return undefined;
+	}
+	return level.waypoints[ wp ].origin;
+}
+
+/*
 	Find nearby cover using only the last observed enemy position.
 	Sample a bounded number of adjacent waypoints, not the whole map.
 */
@@ -2595,7 +2684,7 @@ combatCoverGoal( threat )
 		{
 			continue;
 		}
-		if ( bullettracepassed( threat + ( 0, 0, 40 ), pos + ( 0, 0, 40 ), false, self ) )
+		if ( self combatCoverExposed( pos, threat ) )
 		{
 			continue;
 		}
@@ -2656,6 +2745,10 @@ combatFlankGoal( threat, weap )
 		}
 		pos = level.waypoints[ child ].origin;
 		if ( isdefined( self.bot.combat_flank_last ) && distancesquared( pos, self.bot.combat_flank_last ) < 64 * 64 )
+		{
+			continue;
+		}
+		if ( getdvarint( "bots_combat_danger_memory" ) && isdefined( self.bot.combat_danger_pos ) && gettime() - self.bot.combat_danger_time < 10000 && distancesquared( pos, self.bot.combat_danger_pos ) < 128 * 128 )
 		{
 			continue;
 		}
@@ -2784,6 +2877,21 @@ walk_loop()
 			}
 		}
 		
+		if ( getdvarint( "bots_combat_spacing" ) && curweap != "none" && weaponclass( curweap ) == "sniper" && isplayer( self.bot.target.entity ) && self.bot.target.combat_observed && self.bot.target.trace_time && self.bot.target.dist < 256 * 256 && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && gettime() - self.bot.combat_spacing_time >= 6000 )
+		{
+			self.bot.combat_spacing_time = gettime();
+			spacing = self combatCoverGoal( self.bot.target.last_seen_pos );
+			if ( isdefined( spacing ) )
+			{
+				self combatDiag( "spacing_selected" );
+				self doWalk( spacing, 24, false );
+				self.bot.towards_goal = undefined;
+				self.bot.next_wp = -1;
+				self.bot.second_next_wp = -1;
+				return;
+			}
+		}
+		
 		if ( isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self canFire( curweap ) && self isInRange( self.bot.target.dist, curweap ) )
 		{
 			if ( self inLastStand() || self getstance() == "prone" || ( self.bot.is_cur_sniper && self playerads() > 0 ) )
@@ -2860,6 +2968,16 @@ walk_loop()
 			goal = self.bot.target.last_seen_pos;
 		}
 		
+		else if ( getdvarint( "bots_combat_hearing" ) && !isdefined( self.bot.script_goal ) && gettime() - self.bot.combat_hearing_time >= 5000 )
+		{
+			self.bot.combat_hearing_time = gettime();
+			sound = self combatSoundGoal();
+			if ( isdefined( sound ) )
+			{
+				goal = sound;
+				self combatDiag( "sound_investigate" );
+			}
+		}
 		self notify( "new_goal_internal" );
 	}
 	

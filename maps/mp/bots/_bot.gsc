@@ -82,6 +82,26 @@ init()
 		setdvar( "bots_combat_diag", 0 );
 	}
 	
+	if ( getdvar( "bots_combat_hearing" ) == "" )
+	{
+		setdvar( "bots_combat_hearing", 0 );
+	}
+	
+	if ( getdvar( "bots_combat_multi_cover" ) == "" )
+	{
+		setdvar( "bots_combat_multi_cover", 0 );
+	}
+	
+	if ( getdvar( "bots_combat_danger_memory" ) == "" )
+	{
+		setdvar( "bots_combat_danger_memory", 0 );
+	}
+	
+	if ( getdvar( "bots_combat_spacing" ) == "" )
+	{
+		setdvar( "bots_combat_spacing", 0 );
+	}
+	
 	thread load_waypoints();
 	thread hook_callbacks();
 	
@@ -1475,6 +1495,11 @@ onWeaponFired()
 	for ( ;; )
 	{
 		self waittill( "weapon_fired" );
+		if ( getdvarint( "bots_combat_hearing" ) )
+		{
+			self.bots_sound_time = gettime();
+			self.bots_sound_pos = self.origin;
+		}
 		self thread doFiringThread();
 	}
 }

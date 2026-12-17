@@ -227,3 +227,16 @@ Flanking uses existing target memory, avoids the last selected approach per life
 | `bots_combat_diag` | 0 | Log selected cover, flank and retreat actions as BWCOMBAT events. |
 
 Retreat requires a previously observed target and at most 1.5 seconds without trace. It respects scripted objectives and does not guarantee escape. Logs record selections, not outcomes. Flanking also requires a previous observation. All features require runtime testing.
+
+### Experimental tactical awareness
+
+All options default to 0 (disabled). Enable separately for testing.
+
+| DVAR | Default | Description |
+| --- | --- | --- |
+| `bots_combat_hearing` | 0 | Investigate approximate recent gunfire locations within 768 units; five-second scan cooldown. Does not assign an aim target. |
+| `bots_combat_multi_cover` | 0 | Check cover against up to three additional recently observed enemies. Requires cover, retreat or spacing to be enabled. |
+| `bots_combat_danger_memory` | 0 | Avoid flank candidates near the last position where the bot received at least 25 damage, for ten seconds. Requires flanking. |
+| `bots_combat_spacing` | 0 | Snipers may seek cover when an observed enemy is within 256 units; six-second cooldown. |
+
+Hearing is a distance-based approximation, not an engine acoustic simulation; suppressors and occlusion are not modelled. Danger memory is a damage proxy, not an engagement outcome tracker. Diagnostics log selections, not success. Runtime validation required.
