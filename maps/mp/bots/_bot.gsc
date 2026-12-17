@@ -57,6 +57,11 @@ init()
 		setdvar( "bots_personality", 0 );
 	}
 
+	if ( getdvar( "bots_personality_natural" ) == "" )
+	{
+		setdvar( "bots_personality_natural", 0 );
+	}
+
 	if ( getdvar( "bots_personality_tactics" ) == "" )
 	{
 		setdvar( "bots_personality_tactics", 0 );

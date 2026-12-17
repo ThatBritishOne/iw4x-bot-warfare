@@ -251,3 +251,7 @@ Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defen
 ### Experimental tactical personalities
 
 `bots_personality_tactics` (default 0) additionally requires `bots_personality 1`. It scales existing cover/flank attempt cooldowns, critical retreat health and ordinary waypoint camping duration by profile. Combat features still require their respective DVARs. Balanced bots retain the original values. No aim, skill or scripted objective settings are changed. Cooldowns affect attempt eligibility, not guaranteed tactical success. Runtime validation required.
+
+### Experimental natural tactical variation
+
+`bots_personality_natural` (default 0) requires `bots_personality 1`. It varies cover and flank cooldowns by a fixed per-life factor of 85–115%, biases flank scoring towards weapon/profile preferred distances, and avoids the last four selected tactical destinations for eight seconds. Existing combat feature switches still apply. Memory tracks selections, not outcomes; it can temporarily exclude useful cover. Runtime validation required.

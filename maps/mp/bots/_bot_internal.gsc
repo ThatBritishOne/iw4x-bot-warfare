@@ -246,6 +246,9 @@ resetBotVars()
 	self.bot.combat_cover_time = -5000;
 	self.bot.combat_flank_time = -6000;
 	self.bot.combat_flank_last = undefined;
+	self.bot.combat_recent_goals = [];
+	self.bot.combat_recent_cursor = 0;
+	self.bot.combat_timing_factor = randomintrange( 85, 116 );
 	self.bot.combat_nade_time = -8000;
 	self.bot.combat_retreat_time = -6000;
 	self.bot.combat_hearing_time = -5000;
@@ -2690,6 +2693,10 @@ combatCoverGoal( threat )
 			continue;
 		}
 		pos = level.waypoints[ child ].origin;
+		if ( self combatRecentGoal( pos ) )
+		{
+			continue;
+		}
 		d = distancesquared( self.origin, pos );
 		if ( d < 64 * 64 || d >= bestDist || distancesquared( pos, threat ) < distancesquared( self.origin, threat ) )
 		{
@@ -2755,7 +2762,11 @@ combatFlankGoal( threat, weap )
 			continue;
 		}
 		pos = level.waypoints[ child ].origin;
-		if ( isdefined( self.bot.combat_flank_last ) && distancesquared( pos, self.bot.combat_flank_last ) < 64 * 64 )
+		if ( self combatRecentGoal( pos ) )
+		{
+			continue;
+		}
+		if ( !self combatNaturalEnabled() && isdefined( self.bot.combat_flank_last ) && distancesquared( pos, self.bot.combat_flank_last ) < 64 * 64 )
 		{
 			continue;
 		}
@@ -2784,6 +2795,12 @@ combatFlankGoal( threat, weap )
 			continue;
 		}
 		score = 1 - forward * forward;
+		if ( self combatNaturalEnabled() )
+		{
+			preferred = self combatPreferredRange( weap );
+			error = abs( distance( pos, threat ) - preferred );
+			score -= error / ( preferred + error ) * 0.35;
+		}
 		if ( score > bestScore )
 		{
 			bestScore = score;
@@ -2849,6 +2866,7 @@ walk_loop()
 			if ( isdefined( retreat ) )
 			{
 				self combatDiag( "retreat_selected" );
+				self combatRememberGoal( retreat );
 				self doWalk( retreat, 24, false );
 				self.bot.towards_goal = undefined;
 				self.bot.next_wp = -1;
@@ -2857,13 +2875,14 @@ walk_loop()
 			}
 		}
 		
-		if ( getdvarint( "bots_combat_cover" ) && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self.health > 0 && self.health <= 40 && gettime() - self.bot.combat_cover_time >= ( self personalityTacticalScale( "cover_delay", 5000 ) ) )
+		if ( getdvarint( "bots_combat_cover" ) && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self.health > 0 && self.health <= 40 && gettime() - self.bot.combat_cover_time >= ( self combatNaturalDelay( self personalityTacticalScale( "cover_delay", 5000 ) ) ) )
 		{
 			self.bot.combat_cover_time = gettime();
 			cover = self combatCoverGoal( self.bot.target.last_seen_pos );
 			if ( isdefined( cover ) )
 			{
 				self combatDiag( "cover_selected" );
+				self combatRememberGoal( cover );
 				self doWalk( cover, 24, false );
 				self.bot.towards_goal = undefined;
 				self.bot.next_wp = -1;
@@ -2872,7 +2891,7 @@ walk_loop()
 			}
 		}
 		
-		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.combat_observed && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= ( self personalityTacticalScale( "flank_delay", 6000 ) ) )
+		if ( getdvarint( "bots_combat_flank" ) && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.combat_observed && self.bot.target.no_trace_time >= 1000 && self.bot.target.no_trace_time <= 3000 && gettime() - self.bot.combat_flank_time >= ( self combatNaturalDelay( self personalityTacticalScale( "flank_delay", 6000 ) ) ) )
 		{
 			self.bot.combat_flank_time = gettime();
 			flank = self combatFlankGoal( self.bot.target.last_seen_pos, curweap );
@@ -2880,6 +2899,7 @@ walk_loop()
 			{
 				self combatDiag( "flank_selected" );
 				self.bot.combat_flank_last = flank;
+				self combatRememberGoal( flank );
 				self doWalk( flank, 24, false );
 				self.bot.towards_goal = undefined;
 				self.bot.next_wp = -1;
@@ -2895,6 +2915,7 @@ walk_loop()
 			if ( isdefined( spacing ) )
 			{
 				self combatDiag( "spacing_selected" );
+				self combatRememberGoal( spacing );
 				self doWalk( spacing, 24, false );
 				self.bot.towards_goal = undefined;
 				self.bot.next_wp = -1;
@@ -3972,4 +3993,71 @@ bot_lookat( pos, time, vel, doAimPredict )
 		self BotBuiltinBotAngles( myAngle );
 		wait 0.05;
 	}
+}
+
+/* Optional natural tactical variation. Memory records selections, not outcomes. */
+combatNaturalEnabled()
+{
+	return getdvarint( "bots_personality" ) && getdvarint( "bots_personality_natural" );
+}
+
+combatNaturalDelay( base )
+{
+	if ( !self combatNaturalEnabled() )
+	{
+		return base;
+	}
+	return int( base * self.bot.combat_timing_factor / 100 );
+}
+
+combatPreferredRange( weap )
+{
+	base = 512;
+	if ( weaponclass( weap ) == "spread" )
+	{
+		base = 192;
+	}
+	else if ( weaponclass( weap ) == "sniper" )
+	{
+		base = 1024;
+	}
+	if ( self.bot_pers.personality == 1 )
+	{
+		base = int( base * 80 / 100 );
+	}
+	else if ( self.bot_pers.personality == 2 )
+	{
+		base = int( base * 120 / 100 );
+	}
+	return base;
+}
+
+combatRecentGoal( pos )
+{
+	if ( !self combatNaturalEnabled() )
+	{
+		return false;
+	}
+	for ( i = 0; i < self.bot.combat_recent_goals.size; i++ )
+	{
+		entry = self.bot.combat_recent_goals[ i ];
+		if ( gettime() - entry.time < 8000 && distancesquared( pos, entry.pos ) < 64 * 64 )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+combatRememberGoal( pos )
+{
+	if ( !self combatNaturalEnabled() )
+	{
+		return;
+	}
+	entry = spawnstruct();
+	entry.pos = pos;
+	entry.time = gettime();
+	self.bot.combat_recent_goals[ self.bot.combat_recent_cursor ] = entry;
+	self.bot.combat_recent_cursor = ( self.bot.combat_recent_cursor + 1 ) % 4;
 }
