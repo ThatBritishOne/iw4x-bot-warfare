@@ -213,9 +213,8 @@ resetBotVars()
 	self.bot.second_next_wp = -1;
 	self.bot.towards_goal = undefined;
 	self.bot.astar = [];
-	self.bot.failed_edge_from = -1;
-	self.bot.failed_edge_to = -1;
-	self.bot.failed_edge_until = 0;
+	self.bot.failed_edges = [];
+	self.bot.failed_edge_cursor = 0;
 	self.bot.walk_edge_from = -1;
 	self.bot.moveto = self.origin;
 	self.bot.stop_move = false;
@@ -2747,14 +2746,17 @@ initAStar( goal )
 		team = self.team;
 	}
 	
-	failedFrom = -1;
-	failedTo = -1;
-	if ( self.bot.failed_edge_until > gettime() )
+	activeFailures = [];
+	now = gettime();
+	for ( i = 0; i < self.bot.failed_edges.size; i++ )
 	{
-		failedFrom = self.bot.failed_edge_from;
-		failedTo = self.bot.failed_edge_to;
+		edge = self.bot.failed_edges[ i ];
+		if ( edge.until > now )
+		{
+			activeFailures[ edge.from + ":" + edge.to ] = true;
+		}
 	}
-	self.bot.astar = AStarSearch( self.origin, goal, team, self.bot.greedy_path, failedFrom, failedTo );
+	self.bot.astar = AStarSearch( self.origin, goal, team, self.bot.greedy_path, activeFailures );
 	
 	if ( isdefined( team ) )
 	{
@@ -2913,6 +2915,13 @@ movetowards( goal )
 	self.bot.towards_goal = goal;
 	
 	lastOri = self.origin;
+	bestDist = distance( self.origin, goal );
+	noProgress = 0;
+	checkInterval = getdvarint( "bots_nav_check_ms" );
+	if ( checkInterval < 2000 || checkInterval > 5000 )
+	{
+		checkInterval = 2000;
+	}
 	stucks = 0;
 	timeslow = 0;
 	time = 0;
@@ -2930,11 +2939,21 @@ movetowards( goal )
 	{
 		self botSetMoveTo( goal );
 		
-		if ( time >= 2000 )
+		if ( time >= checkInterval )
 		{
 			time = 0;
 			
-			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
+			currentDist = distance( self.origin, goal );
+			if ( bestDist - currentDist >= 24 || self.bot.climbing )
+			{
+				bestDist = currentDist;
+				noProgress = 0;
+			}
+			else
+			{
+				noProgress++;
+			}
+			if ( !self.bot.climbing && ( distancesquared( self.origin, lastOri ) < 32 * 32 || noProgress >= 3 ) )
 			{
 				stucks++;
 				
@@ -2957,18 +2976,18 @@ movetowards( goal )
 			
 			lastOri = self.origin;
 		}
-		else if ( timeslow > 0 && ( timeslow % 1000 ) == 0 )
+		else if ( !self.bot.climbing && timeslow > 0 && ( timeslow % 1000 ) == 0 )
 		{
 			self thread doMantle();
 		}
-		else if ( time == 1250 )
+		else if ( !self.bot.climbing && time == 1250 )
 		{
 			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
 			{
 				self crouch();
 			}
 		}
-		else if ( time == 1500 )
+		else if ( !self.bot.climbing && time == 1500 )
 		{
 			if ( distancesquared( self.origin, lastOri ) < 32 * 32 )
 			{
@@ -3005,9 +3024,7 @@ movetowards( goal )
 		{
 			if ( self.bot.walk_edge_from >= 0 && self.bot.next_wp >= 0 && self.bot.walk_edge_from != self.bot.next_wp )
 			{
-				self.bot.failed_edge_from = self.bot.walk_edge_from;
-				self.bot.failed_edge_to = self.bot.next_wp;
-				self.bot.failed_edge_until = gettime() + 15000;
+				self rememberFailedEdge( self.bot.walk_edge_from, self.bot.next_wp );
 			}
 			self.bot.towards_goal = undefined;
 			self stand();
@@ -3019,6 +3036,54 @@ movetowards( goal )
 	self.bot.towards_goal = undefined;
 	self notify( "completed_move_to" );
 	return true;
+}
+
+/*
+	Remember up to eight directed failed connections per life.
+*/
+rememberFailedEdge( from, to )
+{
+	duration = getdvarint( "bots_nav_penalty_ms" );
+	if ( duration < 1000 || duration > 60000 )
+	{
+		duration = 15000;
+	}
+	now = gettime();
+	slot = -1;
+	for ( i = 0; i < self.bot.failed_edges.size; i++ )
+	{
+		edge = self.bot.failed_edges[ i ];
+		if ( edge.from == from && edge.to == to )
+		{
+			slot = i;
+			break;
+		}
+		if ( slot == -1 && edge.until <= now )
+		{
+			slot = i;
+		}
+	}
+	if ( slot == -1 )
+	{
+		if ( self.bot.failed_edges.size < 8 )
+		{
+			slot = self.bot.failed_edges.size;
+		}
+		else
+		{
+			slot = self.bot.failed_edge_cursor;
+			self.bot.failed_edge_cursor = ( slot + 1 ) % 8;
+		}
+	}
+	edge = spawnstruct();
+	edge.from = from;
+	edge.to = to;
+	edge.until = now + duration;
+	self.bot.failed_edges[ slot ] = edge;
+	if ( getdvarint( "bots_nav_diag" ) )
+	{
+		println( "BWNAV|failed_edge|map=" + getdvar( "mapname" ) + ";from=" + from + ";to=" + to + ";time=" + now );
+	}
 }
 
 /*

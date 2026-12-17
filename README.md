@@ -192,3 +192,14 @@ You can find the ModDB release post [here](https://www.moddb.com/mods/bot-warfar
 
 Feel free to use code, host on other sites, host on servers, mod it and merge mods with it, just give credit where credit is due!
 	-INeedGames/INeedBot(s) @ ineedbots@outlook.com
+
+## Navigation tuning (experimental)
+
+| DVAR | Default | Purpose |
+| --- | --- | --- |
+| `bots_nav_check_ms` | 2000 | Progress check interval (2000–5000 ms). |
+| `bots_nav_penalty_ms` | 15000 | Failed edge memory duration (1000–60000 ms). |
+| `bots_nav_penalty_cost` | 12 | Additional route cost factor (1–50). |
+| `bots_nav_diag` | 0 | Enable BWNAV failed-edge console logs. |
+
+Out-of-range tuning values fall back to defaults. Each bot remembers up to eight directed edges per life.

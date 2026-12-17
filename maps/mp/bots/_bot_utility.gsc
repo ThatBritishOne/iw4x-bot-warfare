@@ -2604,8 +2604,13 @@ getNearestWaypoint( pos )
 	This makes use of sets for quick look up and a heap for a priority queue instead of simple lists which require to linearly search for elements everytime.
 	It is also modified to make paths with bots already on more expensive and will try a less congested path first. Thus spliting up the bots onto more paths instead of just one (the smallest).
 */
-AStarSearch( start, goal, team, greedy_path, failedFrom, failedTo )
+AStarSearch( start, goal, team, greedy_path, failedEdges )
 {
+	edgePenalty = getdvarint( "bots_nav_penalty_cost" );
+	if ( edgePenalty < 1 || edgePenalty > 50 )
+	{
+		edgePenalty = 12;
+	}
 	open = NewHeap( ::ReverseHeapAStar ); // heap
 	openset = []; // set for quick lookup
 	closed = []; // set for quick lookup
@@ -2735,9 +2740,9 @@ AStarSearch( start, goal, team, greedy_path, failedFrom, failedTo )
 			}
 			
 			// Temporarily discourage a directed edge that this bot failed to traverse.
-			if ( isdefined( failedFrom ) && isdefined( failedTo ) && bestNode.index == failedFrom && child == failedTo )
+			if ( isdefined( failedEdges ) && isdefined( failedEdges[ bestNode.index + ":" + child ] ) )
 			{
-				penalty += 12;
+				penalty += edgePenalty;
 			}
 			
 			// calc the total path we have took

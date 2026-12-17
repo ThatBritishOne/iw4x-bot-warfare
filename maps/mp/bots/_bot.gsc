@@ -32,6 +32,26 @@ init()
 		println( "FATAL: NO BUILT-INS FOR BOTS" );
 	}
 	
+	if ( getdvar( "bots_nav_check_ms" ) == "" )
+	{
+		setdvar( "bots_nav_check_ms", 2000 );
+	}
+	
+	if ( getdvar( "bots_nav_penalty_ms" ) == "" )
+	{
+		setdvar( "bots_nav_penalty_ms", 15000 );
+	}
+	
+	if ( getdvar( "bots_nav_penalty_cost" ) == "" )
+	{
+		setdvar( "bots_nav_penalty_cost", 12 );
+	}
+	
+	if ( getdvar( "bots_nav_diag" ) == "" )
+	{
+		setdvar( "bots_nav_diag", 0 );
+	}
+	
 	thread load_waypoints();
 	thread hook_callbacks();
 	
