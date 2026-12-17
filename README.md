@@ -282,3 +282,42 @@ python tools/telemetry/pipeline.py /path/to/console.log /path/to/telemetry/serve
 Use a separate output directory per server and log source. Each invocation reads up to 4 MiB of complete lines, remembers its byte offset and map context, and writes compressed CSV archives. Repeated invocations on an unchanged log do not re-export samples. Defaults: 30 days, 1024 MiB compressed archives, 512 MiB minimum free space. Override with `--days`, `--max-mib`, `--min-free-mib`, `--batch-mib`. Schedule frequently enough to keep up with input. On Docker, redirect console output into a managed file or use the existing exporter on separately captured logs. Do not repeatedly append overlapping `docker logs --since` output.
 
 The collector never deletes source logs. Configure rotation separately, and retain rotated files until collected. Rotation between invocations can lose unread records; replaying overlapping files can duplicate records. The free-space guard pauses exporting, not in-game logging. Archive retention is enforced after each successful batch and before reading. A stale `.collector.lock` directory may be removed manually only after verifying no collector is running. Keep the output directory private and outside the game installation. Inform players about telemetry and retention.
+# IW4 Bot Warfare Waypoints
+
+Welcome to the collection of waypoints for IW4 Bot Warfare.
+
+This repo contains all of the waypoints in CSV format, a format that Bot Warfare can read at run time.
+
+
+[Here is a tool](https://github.com/ineedbots/bw_node_tools/blob/master/src/gscwptocsv.js) that will convert a PeZBOT GSC into the CSV format.
+
+
+
+## Waypoint Creators
+
+VicRattlehead
+
+Boxhead78
+
+IKennyAgain
+
+
+### Offline telemetry analysis
+
+Run with Python 3.9+ against one server's pipeline archive directory:
+
+```sh
+python tools/telemetry/analyze.py /path/to/server/archives scriptdata/waypoints report.json
+```
+
+The report contains per-map and game-mode movement speed, stance, weapon class,
+recent firing counts, waypoint matching and observed directed adjacent-edge counts.
+Only schema-2 samples with matching life counters and consecutive observations
+within 2500 ms are used for routes. Nearest-waypoint matching uses a 128-unit
+3D radius by default (`--radius`, `--max-gap-ms` override these limits).
+These are approximate observations, not validated player routes or trained weights.
+Run separately for each server; do not merge archive directories. Missing or invalid
+waypoint graphs are excluded from route analysis. The output report is overwritten
+atomically on each run, so repeated analysis does not accumulate report files.
+Existing archive retention remains managed by the telemetry pipeline. Run analysis
+when the collector is idle to avoid concurrent archive deletion.
