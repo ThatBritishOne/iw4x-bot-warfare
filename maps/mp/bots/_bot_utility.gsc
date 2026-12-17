@@ -1399,6 +1399,7 @@ load_waypoints()
 	}
 	loadLearnedRoutes( mapname );
 	loadLearnedCombat( mapname );
+	loadLearnedPolicy( mapname );
 }
 
 /*
@@ -4045,4 +4046,59 @@ BotDiagCensus()
 	if ( isdefined( level.waypoints ) )
 		waypoints = level.waypoints.size;
 	BotDiag( "CENSUS", "when=periodic;map=" + getdvar( "mapname" ) + ";players=" + level.players.size + ";humans=" + ( level.players.size - bots ) + ";bots=" + bots + ";tracked=" + tracked + ";waypoints=" + waypoints );
+}
+
+/* Optional offline policy, loaded once per map. */
+loadLearnedPolicy( mapname )
+{
+	level.learnedPolicy = [];
+	if ( !getdvarint( "bots_learned_policy" ) )
+		return;
+	mode = getdvar( "g_gametype" );
+	names = [];
+	names[ 0 ] = "all_all";
+	names[ 1 ] = "all_" + mode;
+	names[ 2 ] = mapname + "_" + mode;
+	for ( n = 0; n < names.size; n++ )
+	{
+		filename = "learned/" + names[ n ] + "_policy.csv";
+		if ( !BotBuiltinFileExists( filename ) )
+			continue;
+		res = getWaypointLinesFromFile( filename );
+		count = res.lines.size;
+		if ( count && res.lines[ count - 1 ] == "" )
+			count--;
+		if ( count < 2 || count > 65 )
+			continue;
+		header = strtok( res.lines[ 0 ], "," );
+		if ( header.size != 2 || header[ 0 ] != "BWPOLICY1" || int( header[ 1 ] ) != count - 1 )
+			continue;
+		profiles = [];
+		valid = true;
+		for ( i = 1; i < count; i++ )
+		{
+			parts = strtok( res.lines[ i ], "," );
+			if ( parts.size != 6 || isdefined( profiles[ parts[ 0 ] ] ) )
+			{
+				valid = false;
+				break;
+			}
+			values = [];
+			for ( j = 1; j < 6; j++ )
+			{
+				v = int( parts[ j ] );
+				if ( v < 0 || v > 100 || "" + v != parts[ j ] )
+				{
+					valid = false;
+					break;
+				}
+				values[ j - 1 ] = v;
+			}
+			if ( !valid )
+				break;
+			profiles[ parts[ 0 ] ] = values;
+		}
+		if ( valid )
+			level.learnedPolicy[ n ] = profiles;
+	}
 }

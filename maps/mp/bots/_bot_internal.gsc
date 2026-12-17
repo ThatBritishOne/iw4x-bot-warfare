@@ -1234,7 +1234,7 @@ stance_loop()
 		self prone();
 	}
 	
-	chance = ( self personalityChance( "sprint", self.bot_pers.behavior.sprint ) );
+	chance = self policyBlend( 1, self personalityChance( "sprint", self.bot_pers.behavior.sprint ) );
 	
 	if ( gettime() - self.lastspawntime < 5000 )
 	{
@@ -2353,7 +2353,7 @@ aim_loop()
 					
 					if ( !stopAdsOverride )
 					{
-						self thread pressADS();
+						self thread pressADS( self policyAdsDuration() );
 					}
 				}
 				
@@ -4152,6 +4152,8 @@ bot_lookat( pos, time, vel, doAimPredict )
 			turn = 90;
 		if ( turn > 720 )
 			turn = 720;
+		factor = self policyBlend( 3, 100 );
+		turn = turn * factor / 100.0;
 		limit = turn * 0.05;
 		if ( X > limit )
 			X = limit;
@@ -4243,6 +4245,7 @@ combatRememberGoal( pos )
 */
 learnedCrouchChance( chance )
 {
+	chance = self policyBlend( 0, chance );
 	if ( !getdvarint( "bots_learned_combat" ) || !isdefined( level.learnedCombat ) || self.bot.climbing || self.bot.prio_objective || self inLastStand() )
 		return chance;
 	if ( !isdefined( self.bot.target ) || !isdefined( self.bot.target.entity ) || !isplayer( self.bot.target.entity ) || !self.bot.target.trace_time )
@@ -4296,4 +4299,41 @@ humanWeaponRange( range )
 		default:
 			return range;
 	}
+}
+
+/* Never grants a target, firing permission, or a new movement destination. */
+policyBlend( index, base )
+{
+	if ( !getdvarint( "bots_learned_policy" ) || !isdefined( level.learnedPolicy ) || self isusingremote() || self.bot.climbing || self.bot.prio_objective || self inLastStand() )
+		return base;
+	influence = getdvarint( "bots_learned_policy_influence" );
+	if ( influence < 1 || influence > 50 )
+		return base;
+	if ( index == 0 || index == 2 )
+	{
+		if ( !isdefined( self.bot.target ) || !isdefined( self.bot.target.entity ) || !isplayer( self.bot.target.entity ) || !self.bot.target.trace_time )
+			return base;
+	}
+	weap = self getcurrentweapon();
+	if ( !isdefined( weap ) || weap == "none" )
+		return base;
+	class = weaponclass( weap );
+	if ( !isdefined( class ) )
+		return base;
+	for ( n = 2; n >= 0; n-- )
+	{
+		if ( !isdefined( level.learnedPolicy[ n ] ) )
+			continue;
+		profiles = level.learnedPolicy[ n ];
+		if ( isdefined( profiles[ class ] ) )
+			return int( base + ( profiles[ class ][ index ] - base ) * influence / 100.0 );
+	}
+	if ( isdefined( level.learnedPolicy[ 0 ] ) && isdefined( level.learnedPolicy[ 0 ][ "all" ] ) )
+		return int( base + ( level.learnedPolicy[ 0 ][ "all" ][ index ] - base ) * influence / 100.0 );
+	return base;
+}
+
+policyAdsDuration()
+{
+	return 0.05 + ( self policyBlend( 2, 0 ) / 100.0 ) * 0.1;
 }

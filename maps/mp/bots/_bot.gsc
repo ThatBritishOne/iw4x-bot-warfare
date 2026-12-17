@@ -76,6 +76,10 @@ init()
 		setdvar( "bots_telemetry", 0 );
 	}
 
+	if ( getdvar( "bots_learned_policy" ) == "" )
+		setdvar( "bots_learned_policy", 0 );
+	if ( getdvar( "bots_learned_policy_influence" ) == "" )
+		setdvar( "bots_learned_policy_influence", 10 );
 	if ( getdvar( "bots_telemetry_baseline" ) == "" )
 		setdvar( "bots_telemetry_baseline", 0 );
 
@@ -1759,9 +1763,14 @@ telemetryLoop()
 			interval = 5000;
 
 		baseline = getdvarint( "bots_telemetry_baseline" );
-		if ( baseline && !level.bw_baseline_active )
+		if ( baseline && ( getdvarint( "bots_learned_policy" ) || getdvarint( "bots_learned_routes" ) || getdvarint( "bots_learned_combat" ) ) )
+			baseline = 2;
+		if ( baseline && baseline != level.bw_baseline_active )
 		{
-			BotBuiltinPrintConsole( "BWBASELINE|3|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
+			marker = "BWBASELINE|";
+			if ( baseline == 2 )
+				marker = "BWLEARNED|";
+			BotBuiltinPrintConsole( marker + "3|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
 			level.bw_baseline_next = 0;
 		}
 		level.bw_baseline_active = baseline;
@@ -1780,7 +1789,7 @@ telemetryLoop()
 			if ( player is_bot() )
 			{
 				if ( baselineDue )
-					player telemetrySample( true );
+					player telemetrySample( baseline );
 			}
 			else
 				player telemetrySample( false );
@@ -1824,6 +1833,8 @@ telemetrySample( baseline )
 	if ( baseline )
 	{
 		marker = "BWBASELINE|";
+		if ( baseline == 2 )
+			marker = "BWLEARNED|";
 		version = 3;
 	}
 	record = marker + version + "|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health;

@@ -1,5 +1,38 @@
-# Phase 11F-A: offline model distillation
+# Phase 11F: offline policy integration
 
-Run `python tools/telemetry/export_model.py models/v1/model.pt dataset models/v1/profiles` on the training PC. Uses the existing stance head and human training examples only. Requires at least 100 grounded, non-prone, recently firing observations at 200–500 ms intervals across two match groups per map/mode/weapon class. Missing classes retain conventional behaviour. The manifest records checkpoint hash and sample counts. It does not prove the checkpoint was trained on the supplied dataset; use the original matching dataset.
+Experimental, disabled by default. Export only from a human training dataset. Each profile requires 100 eligible samples and two independent match groups. The exporter reports counts if none qualify. Current eligibility: recent fire, grounded, non-prone, 200–500 ms transitions. The speed output is a combat movement proxy, not a measured sprint probability; turning is a conservative cap modifier, ADS a bounded hold-duration modifier. No direct neural inference or firing control. Existing route selection and mandatory stances remain authoritative.
 
-The output uses the existing BWCOMBAT1 loader. After baseline collection, copy only the generated CSVs into userraw/scriptdata/learned/ on a test server, backing up any existing combat profiles. Set bots_learned_combat 1 and bots_learned_combat_influence 10, restart to load. Keep bots_learned_routes 0. Disable baseline collection before enabling learned behaviour. Roll back by setting bots_learned_combat 0 and restarting. No GSC changes required. The profile is a marginal predicted crouch probability, not a full neural policy; it is blended into the existing optional crouch chance, not a direct action probability per sample. No aim, fire, route or turn changes. Learned cohort collection and evaluation are not implemented by this patch; do not enable on BM3 yet. Evaluate against observed human crouch rates and matched baseline before deployment. The model's category encoding has limited coverage of engine weapon classes; retraining with corrected vocabulary is recommended before expanding inference.
+## Export
+
+Train against a fresh human dataset with `train_model.py`, then run:
+
+```
+python tools/telemetry/export_model.py models/v2/model.pt dataset-v2 models/v2/profiles
+```
+
+The BWPOLICY1 files contain weapon class, crouch probability, speed proxy, ADS fraction, turn magnitude proxy and standing probability (reserved). All values are integer 0–100. Fallback: map/mode/class, mode/class, class, global, conventional AI. No trailing newline is required. Copy only the `*_policy.csv` files to `userraw/scriptdata/learned/` (or the scriptdata directory used by your server's file builtins). Keep the manifest and checkpoint offline. Remove stale policy files before deploying a new complete profile set. Do not commit private telemetry or checkpoints.
+
+## Controlled deployment
+
+Keep `bots_learned_policy 0` during baseline collection. Once baseline is complete, back up the three modified GSC files and configuration, install the new scripts, then restart with:
+
+```
+set bots_learned_policy 1
+set bots_learned_policy_influence 10
+set bots_learned_routes 0
+set bots_learned_combat 0
+set bots_human_perception 1
+set bots_telemetry 1
+set bots_telemetry_baseline 1
+```
+
+Influence 1–50; 0 or out-of-range falls back. Profiles loaded once per map. Do not change configuration mid-match. Learned telemetry denotes the experimental configuration, not proof of a successful policy lookup. Preserve the exact configuration, profile manifest and server revision with each experiment. Legacy learned flags also classify bot telemetry as experimental. Baseline and learned samples both use 1 Hz nominal sampling. Existing human collection remains separate.
+
+```
+python3 tools/telemetry/pipeline.py /path/to/console_mp.log /opt/bw-learning/bm3-learned --learned
+python3 tools/telemetry/dataset.py /opt/bw-learning/bm3-learned/archives /opt/bw-learning/learned --cohort learned
+```
+
+Use a separate cron job/output directory, never reuse baseline storage. Copy dataset to PC and render `python tools/telemetry/visualize.py dataset-v2 analytics.html --before baseline --after learned --minimaps minimaps`.
+
+Rollback: set `bots_learned_policy 0` and restart; restore backed-up scripts if compilation fails. Verify console errors, BWDIAG, BWPERF, CPU/memory and sample counts before longer testing. GSC compilation and live testing are required. This is not a validated human similarity improvement; sprint/ADS/turn proxies require evaluation and exact sprint telemetry remains unavailable.

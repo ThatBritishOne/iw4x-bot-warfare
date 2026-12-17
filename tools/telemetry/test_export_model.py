@@ -19,7 +19,8 @@ class ExportTest(unittest.TestCase):
             rows = [dict(map='mp_terminal', gametype='war', group=str(i % 2), dt_ms=250, features=dict(stance='stand', weapon_class='rifle', recent_fire=1, on_ground=1), targets=dict(stance='stand')) for i in range(100)]
             (root / 'train.jsonl').write_text('\n'.join(map(json.dumps, rows)))
             export(root / 'model.pt', root, root / 'out')
-            self.assertEqual((root / 'out/mp_terminal_war_combat.csv').read_text(), 'BWCOMBAT1,1\nrifle,33\n')
+            self.assertEqual((root / 'out/mp_terminal_war_policy.csv').read_text(), 'BWPOLICY1,1\nrifle,33,0,0,0,33')
+            self.assertTrue((root / 'out/all_all_policy.csv').exists())
             (root / 'report.json').write_text('{"cohort":"baseline"}')
             with self.assertRaises(ValueError):
                 export(root / 'model.pt', root, root / 'other')

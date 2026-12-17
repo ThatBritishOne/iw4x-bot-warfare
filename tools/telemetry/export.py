@@ -6,14 +6,17 @@ import sys
 FIELDS = ['segment', 'map', 'gametype', 'time_ms', 'connection_id', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'stance', 'weapon_class', 'recent_fire', 'life', 'ads_percent', 'on_ground', 'health', 'pitch_cd', 'yaw_cd', 'attack_pressed', 'weapon']
 
 
-def export(source, destination, initial_context="", initial_segment=0, baseline=False):
+def export(source, destination, initial_context="", initial_segment=0, baseline=False, learned=False):
+    if baseline and learned:
+        raise ValueError("Choose one cohort")
+    bot = baseline or learned
     writer = csv.writer(destination)
-    writer.writerow(FIELDS + (["cohort", "personality", "skill"] if baseline else []))
+    writer.writerow(FIELDS + (["cohort", "personality", "skill"] if bot else []))
     segment = initial_segment
     context = initial_context.split("|")[2:] if initial_context else None
     accepted = rejected = 0
     for line in source:
-        _, marker, payload = line.partition('BWBASELINE|' if baseline else 'BWTELEMETRY|')
+        _, marker, payload = line.partition('BWLEARNED|' if learned else 'BWBASELINE|' if baseline else 'BWTELEMETRY|')
         if not marker:
             continue
         version, _, payload = payload.partition('|')
@@ -26,14 +29,14 @@ def export(source, destination, initial_context="", initial_segment=0, baseline=
             context = parts[1:]
             continue
         metadata = []
-        if baseline and version == '3' and len(parts) == 22:
+        if bot and version == '3' and len(parts) == 22:
             try:
-                metadata = ['baseline', int(parts[-2]), int(parts[-1])]
+                metadata = ['learned' if learned else 'baseline', int(parts[-2]), int(parts[-1])]
             except ValueError:
                 rejected += 1
                 continue
             parts = parts[:-2]
-        if baseline and not metadata:
+        if bot and not metadata:
             rejected += 1
             continue
         if context is None or len(parts) != {'1': 12, '2': 16, '3': 20}[version] or parts[0] != 'sample':

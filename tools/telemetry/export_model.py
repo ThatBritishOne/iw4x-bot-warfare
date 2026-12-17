@@ -1,6 +1,7 @@
-"""Distil a trained stance head into bounded, map-specific BWCOMBAT1 profiles."""
+"""Distil trained behaviour heads into bounded hierarchical BWPOLICY1 profiles."""
 import argparse
 import hashlib
+import math
 import json
 import os
 import re
@@ -24,7 +25,7 @@ def export(checkpoint, dataset, output, minimum=100):
     net.eval()
     if not all(torch.isfinite(p).all().item() for p in net.parameters()):
         raise ValueError('Non-finite model weights')
-    sums = defaultdict(float)
+    sums = defaultdict(lambda: [0.0] * 5)
     counts = defaultdict(int)
     groups = defaultdict(set)
     with torch.no_grad(), (dataset / 'train.jsonl').open() as source:
@@ -43,28 +44,35 @@ def export(checkpoint, dataset, output, minimum=100):
             stance = pred[len(TARGETS):].softmax(0)
             if not torch.isfinite(stance).all():
                 raise ValueError('Non-finite prediction')
-            sums[key] += float(stance[1])
-            counts[key] += 1
-            groups[key].add(row['group'])
+            values = [float(stance[1]), min(1, math.hypot(float(pred[0]), float(pred[1]))), min(1, max(0, float(pred[4]))), min(1, max(abs(float(pred[2])), abs(float(pred[3])))), float(stance[0])]
+            if not all(math.isfinite(v) for v in values):
+                raise ValueError('Non-finite prediction')
+            if key[2] == 'none':
+                continue
+            for scope in (key, ('all', key[1], key[2]), ('all', 'all', key[2]), ('all', 'all', 'all')):
+                for i, value in enumerate(values):
+                    sums[scope][i] += value
+                counts[scope] += 1
+                groups[scope].add(row['group'])
     profiles = defaultdict(dict)
     for key, count in sorted(counts.items()):
         if count >= minimum and len(groups[key]) >= 2:
-            profiles[key[:2]][key[2]] = round(100 * sums[key] / count)
+            profiles[key[:2]][key[2]] = [round(100 * v / count) for v in sums[key]]
     if not profiles:
-        raise ValueError('Insufficient eligible training samples across matches; collect more human data')
+        raise ValueError('Insufficient eligible training samples across matches: ' + json.dumps({ '/'.join(k): [v, len(groups[k])] for k,v in counts.items()}))
     if output.exists() and any(output.iterdir()):
         raise ValueError('Use a new empty output directory to avoid mixing model versions')
     output.mkdir(parents=True, exist_ok=True)
     manifest = {'checkpoint_sha256': hashlib.sha256(checkpoint.read_bytes()).hexdigest(), 'minimum': minimum, 'profiles': {}}
     for (mapname, mode), values in profiles.items():
-        name = f'{mapname}_{mode}_combat.csv'
+        name = f'{mapname}_{mode}_policy.csv'
         if len(values) > 64:
             raise ValueError('Too many weapon classes')
-        content = f'BWCOMBAT1,{len(values)}\n' + ''.join(f'{k},{v}\n' for k,v in sorted(values.items()))
+        content = f'BWPOLICY1,{len(values)}\n' + '\n'.join(k + ',' + ','.join(map(str,v)) for k,v in sorted(values.items()))
         with tempfile.NamedTemporaryFile(dir=output, mode='w', delete=False, newline='\n') as tmp:
             tmp.write(content)
         os.replace(tmp.name, output / name)
-        manifest['profiles'][name] = {k: {'crouch_percent': v, 'samples': counts[mapname,mode,k], 'groups': len(groups[mapname,mode,k])} for k,v in values.items()}
+        manifest['profiles'][name] = {k: {'preferences': v, 'samples': counts[mapname,mode,k], 'groups': len(groups[mapname,mode,k])} for k,v in values.items()}
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
     return manifest
 

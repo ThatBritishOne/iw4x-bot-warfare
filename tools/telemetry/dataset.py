@@ -90,7 +90,7 @@ def build(archives, output, max_gap=1500, cohort="human"):
                             continue
                         try:
                             obs = observation(row)
-                            if cohort == "baseline":
+                            if cohort in ("baseline", "learned"):
                                 obs["personality"] = optional(row, "personality")
                                 obs["skill"] = optional(row, "skill")
                             group = f"{gen}:{int(row['segment'])}:{row['map']}:{row['gametype']}"
@@ -132,7 +132,7 @@ if __name__ == '__main__':
     parser.add_argument('archives')
     parser.add_argument('output')
     parser.add_argument('--max-gap-ms', type=int, default=1500)
-    parser.add_argument('--cohort', choices=['human', 'baseline'], default='human')
+    parser.add_argument('--cohort', choices=['human', 'baseline', 'learned'], default='human')
     args = parser.parse_args()
     if not 1 <= args.max_gap_ms <= 5000:
         parser.error('--max-gap-ms must be 1–5000')
