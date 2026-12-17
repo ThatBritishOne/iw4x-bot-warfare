@@ -191,6 +191,10 @@ Profiles: balanced (unchanged), aggressive (more sprinting, less camping), defen
 
 `bots_personality_natural` (default 0) requires `bots_personality 1`. It varies cover and flank cooldowns by a fixed per-life factor of 85–115%, biases flank scoring towards weapon/profile preferred distances, and avoids the last four selected tactical destinations for eight seconds. Existing combat feature switches still apply. Memory tracks selections, not outcomes; it can temporarily exclude useful cover. Runtime validation required.
 
+### Adaptive tactical memory
+
+`bots_adaptive_tactics` (default 0) enables temporary personal memory of enemy-player deaths. Each bot retains at most four death locations across respawns; entries expire for decision purposes after 30 seconds. Flank candidates within 128 units of a recent death receive a 0.25 score penalty, not a hard exclusion. After two or more enemy-player deaths separated by at most 30 seconds, the existing retreat health threshold increases by up to 10 (capped at 45 unless already higher) for 30 seconds after the last death. Existing retreat and flank switches, objective safeguards and search budgets still apply. No additional threads, traces, waypoint searches or disk writes are introduced. Memory is local to the bot entity and is not persisted to disk. Death locations are risk proxies, not confirmed failed tactics. Runtime validation required.
+
 ## Performance
 
 ### Bounded tactical searches and combat events

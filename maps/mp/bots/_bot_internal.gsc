@@ -124,6 +124,10 @@ connected()
 	self.pers[ "bots" ] = undefined;
 	
 	self.bot = spawnstruct();
+	self.bot.adaptive_deaths = [];
+	self.bot.adaptive_cursor = 0;
+	self.bot.adaptive_last_death = -30000;
+	self.bot.adaptive_streak = 0;
 	
 	self resetBotVars();
 	
@@ -192,6 +196,49 @@ applyPersOnGameEnd()
 */
 onKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc, timeOffset, deathAnimDuration )
 {
+	if ( !getdvarint( "bots_adaptive_tactics" ) || !isdefined( self.bot ) || !isdefined( self.bot.adaptive_deaths ) )
+		return;
+	if ( !isdefined( eAttacker ) || !isplayer( eAttacker ) || eAttacker == self )
+		return;
+	if ( level.teambased && ( !isdefined( eAttacker.team ) || !isdefined( self.team ) || eAttacker.team == self.team ) )
+		return;
+	if ( gettime() - self.bot.adaptive_last_death > 30000 )
+		self.bot.adaptive_streak = 0;
+	if ( self.bot.adaptive_streak < 3 )
+		self.bot.adaptive_streak++;
+	self.bot.adaptive_last_death = gettime();
+	entry = spawnstruct();
+	entry.pos = self.origin;
+	entry.time = gettime();
+	self.bot.adaptive_deaths[ self.bot.adaptive_cursor ] = entry;
+	self.bot.adaptive_cursor = ( self.bot.adaptive_cursor + 1 ) % 4;
+}
+
+/*
+	Temporary personal death-location memory, retained across respawns.
+*/
+adaptiveDanger( pos, now )
+{
+	if ( !isdefined( self.bot.adaptive_deaths ) )
+		return false;
+	for ( j = 0; j < self.bot.adaptive_deaths.size; j++ )
+	{
+		entry = self.bot.adaptive_deaths[ j ];
+		if ( now - entry.time < 30000 && distancesquared( pos, entry.pos ) < 128 * 128 )
+			return true;
+	}
+	return false;
+}
+
+adaptiveRetreatHealth( base )
+{
+	if ( !getdvarint( "bots_adaptive_tactics" ) || !isdefined( self.bot.adaptive_streak ) || gettime() - self.bot.adaptive_last_death >= 30000 || self.bot.adaptive_streak < 2 )
+		return base;
+	if ( base >= 45 )
+		return base;
+	if ( base + 10 > 45 )
+		return 45;
+	return base + 10;
 }
 
 /*
@@ -2763,6 +2810,8 @@ combatFlankGoal( threat, weap )
 	bestScore = -1;
 	natural = self combatNaturalEnabled();
 	danger = getdvarint( "bots_combat_danger_memory" );
+	adaptive = getdvarint( "bots_adaptive_tactics" );
+	now = gettime();
 	spread = weaponclass( weap ) == "spread";
 	threatDist = distancesquared( self.origin, threat );
 	if ( natural )
@@ -2815,6 +2864,8 @@ combatFlankGoal( threat, weap )
 			error = abs( distance( pos, threat ) - preferred );
 			score -= error / ( preferred + error ) * 0.35;
 		}
+		if ( adaptive && self adaptiveDanger( pos, now ) )
+			score -= 0.25;
 		if ( score > bestScore )
 		{
 			bestScore = score;
@@ -2848,7 +2899,7 @@ combatShouldRetreat( weap )
 	{
 		return false;
 	}
-	if ( self.health <= ( self personalityTacticalScale( "retreat_health", 25 ) ) )
+	if ( self.health <= ( self adaptiveRetreatHealth( self personalityTacticalScale( "retreat_health", 25 ) ) ) )
 	{
 		return true;
 	}

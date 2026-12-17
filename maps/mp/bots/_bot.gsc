@@ -47,6 +47,11 @@ init()
 		setdvar( "bots_perf_tactical_budget", 12 );
 	}
 
+	if ( getdvar( "bots_adaptive_tactics" ) == "" )
+	{
+		setdvar( "bots_adaptive_tactics", 0 );
+	}
+
 	if ( getdvar( "bots_perf_preset" ) == "" )
 	{
 		setdvar( "bots_perf_preset", 0 );
