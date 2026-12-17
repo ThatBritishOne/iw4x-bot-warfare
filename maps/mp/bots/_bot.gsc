@@ -52,6 +52,16 @@ init()
 		setdvar( "bots_nav_diag", 0 );
 	}
 	
+	if ( getdvar( "bots_combat_reload" ) == "" )
+	{
+		setdvar( "bots_combat_reload", 0 );
+	}
+	
+	if ( getdvar( "bots_combat_cover" ) == "" )
+	{
+		setdvar( "bots_combat_cover", 0 );
+	}
+	
 	thread load_waypoints();
 	thread hook_callbacks();
 	

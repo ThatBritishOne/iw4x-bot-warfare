@@ -226,6 +226,8 @@ resetBotVars()
 	
 	self.bot.isfrozen = false;
 	self.bot.sprintendtime = -1;
+	self.bot.combat_reload_time = -5000;
+	self.bot.combat_cover_time = -5000;
 	self.bot.isreloading = false;
 	self.bot.issprinting = false;
 	self.bot.isfragging = false;
@@ -1254,7 +1256,7 @@ reload_thread()
 		return;
 	}
 	
-	if ( isdefined( self.bot.target ) || self.bot.isreloading || self.bot.isfraggingafter || self.bot.issmokingafter || self.bot.isfrozen )
+	if ( self.bot.isreloading || self.bot.isfraggingafter || self.bot.issmokingafter || self.bot.isfrozen )
 	{
 		return;
 	}
@@ -1274,8 +1276,27 @@ reload_thread()
 	maxsize = weaponclipsize( cur );
 	cursize = self getweaponammoclip( cur );
 	
-	if ( cursize / maxsize < 0.5 )
+	if ( maxsize <= 0 )
 	{
+		return;
+	}
+	
+	if ( isdefined( self.bot.target ) )
+	{
+		if ( !getdvarint( "bots_combat_reload" ) || self.bot.target.no_trace_time < 1500 || cursize * 4 > maxsize )
+		{
+			return;
+		}
+		
+		if ( gettime() - self.bot.combat_reload_time < 3000 || self.bot.prio_objective )
+		{
+			return;
+		}
+	}
+	
+	if ( cursize * 2 < maxsize )
+	{
+		self.bot.combat_reload_time = gettime();
 		self thread reload();
 	}
 }
@@ -2530,6 +2551,50 @@ killWalkCauseNoWaypoints()
 }
 
 /*
+	Find nearby cover using only the last observed enemy position.
+	Sample a bounded number of adjacent waypoints, not the whole map.
+*/
+combatCoverGoal( threat )
+{
+	wp = getNearestWaypoint( self.origin );
+	if ( !isdefined( wp ) || wp < 0 || wp >= level.waypoints.size )
+	{
+		return undefined;
+	}
+	
+	children = level.waypoints[ wp ].children;
+	if ( !isdefined( children ) || !children.size )
+	{
+		return undefined;
+	}
+	
+	best = undefined;
+	bestDist = 384 * 384;
+	start = randomint( children.size );
+	for ( i = 0; i < children.size && i < 8; i++ )
+	{
+		child = children[ ( start + i ) % children.size ];
+		if ( !isdefined( child ) || child < 0 || child >= level.waypoints.size )
+		{
+			continue;
+		}
+		pos = level.waypoints[ child ].origin;
+		d = distancesquared( self.origin, pos );
+		if ( d < 64 * 64 || d >= bestDist || distancesquared( pos, threat ) < distancesquared( self.origin, threat ) )
+		{
+			continue;
+		}
+		if ( bullettracepassed( threat, pos + ( 0, 0, 40 ), false, self ) )
+		{
+			continue;
+		}
+		best = pos;
+		bestDist = d;
+	}
+	return best;
+}
+
+/*
 	This is the main walking logic for the bot.
 */
 walk_loop()
@@ -2543,6 +2608,20 @@ walk_loop()
 		if ( isdefined( self.bot.jav_loc ) || entIsVehicle( self.bot.target.entity ) || self.bot.isfraggingafter || self.bot.issmokingafter )
 		{
 			return;
+		}
+		
+		if ( getdvarint( "bots_combat_cover" ) && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self inLastStand() && isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self.health > 0 && self.health <= 40 && gettime() - self.bot.combat_cover_time >= 5000 )
+		{
+			self.bot.combat_cover_time = gettime();
+			cover = self combatCoverGoal( self.bot.target.last_seen_pos );
+			if ( isdefined( cover ) )
+			{
+				self doWalk( cover, 24, false );
+				self.bot.towards_goal = undefined;
+				self.bot.next_wp = -1;
+				self.bot.second_next_wp = -1;
+				return;
+			}
 		}
 		
 		if ( isplayer( self.bot.target.entity ) && self.bot.target.trace_time && self canFire( curweap ) && self isInRange( self.bot.target.dist, curweap ) )

@@ -203,3 +203,14 @@ Feel free to use code, host on other sites, host on servers, mod it and merge mo
 | `bots_nav_diag` | 0 | Enable BWNAV failed-edge console logs. |
 
 Out-of-range tuning values fall back to defaults. Each bot remembers up to eight directed edges per life.
+
+### Experimental combat behaviour
+
+Both options default to disabled pending runtime testing.
+
+| DVAR | Default | Description |
+| --- | --- | --- |
+| `bots_combat_reload` | 0 | Allow low-ammo reloads after losing sight of a target for at least 1.5 seconds. |
+| `bots_combat_cover` | 0 | Injured bots may seek nearby occluded adjacent waypoints. |
+
+Cover search samples at most eight adjacent waypoints per attempt, with a five-second cooldown. It does not guarantee safe cover or account for other enemies. The health threshold assumes standard 100-health gameplay.
