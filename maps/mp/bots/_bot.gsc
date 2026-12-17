@@ -76,6 +76,9 @@ init()
 		setdvar( "bots_telemetry", 0 );
 	}
 
+	if ( getdvar( "bots_telemetry_extended" ) == "" )
+		setdvar( "bots_telemetry_extended", 0 );
+
 	if ( getdvar( "bots_telemetry_ms" ) == "" )
 	{
 		setdvar( "bots_telemetry_ms", 1000 );
@@ -1719,6 +1722,7 @@ telemetryLoop()
 {
 	level.bw_telemetry_next_id = 0;
 	level.bw_telemetry_active = false;
+	level.bw_telemetry_version = 2;
 
 	for ( ;; )
 	{
@@ -1729,15 +1733,22 @@ telemetryLoop()
 			continue;
 		}
 
-		if ( !level.bw_telemetry_active )
+		version = 2;
+		if ( getdvarint( "bots_telemetry_extended" ) )
+			version = 3;
+		if ( !level.bw_telemetry_active || level.bw_telemetry_version != version )
 		{
 			level.bw_telemetry_active = true;
-			BotBuiltinPrintConsole( "BWTELEMETRY|2|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
+			level.bw_telemetry_version = version;
+			BotBuiltinPrintConsole( "BWTELEMETRY|" + version + "|start|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) );
 		}
 
 		interval = getdvarint( "bots_telemetry_ms" );
-		if ( interval < 500 )
-			interval = 500;
+		minimum = 500;
+		if ( version == 3 )
+			minimum = 200;
+		if ( interval < minimum )
+			interval = minimum;
 		if ( interval > 5000 )
 			interval = 5000;
 
@@ -1785,7 +1796,18 @@ telemetrySample()
 	ground = 0;
 	if ( self isonground() )
 		ground = 1;
-	BotBuiltinPrintConsole( "BWTELEMETRY|2|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health );
+	record = "BWTELEMETRY|" + level.bw_telemetry_version + "|sample|" + gettime() + "|" + self.bw_telemetry_id + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( vel[ 0 ] ) + "|" + int( vel[ 1 ] ) + "|" + int( vel[ 2 ] ) + "|" + stance + "|" + class + "|" + firing + "|" + life + "|" + ads + "|" + ground + "|" + self.health;
+	if ( level.bw_telemetry_version == 3 )
+	{
+		angles = self getplayerangles();
+		attack = 0;
+		if ( self attackbuttonpressed() )
+			attack = 1;
+		if ( !isdefined( weap ) )
+			weap = "none";
+		record += "|" + int( angles[ 0 ] * 100 ) + "|" + int( angles[ 1 ] * 100 ) + "|" + attack + "|" + weap;
+	}
+	BotBuiltinPrintConsole( record );
 }
 
 telemetryLifeWatcher()

@@ -70,7 +70,7 @@ def collect(args):
         accepted, rejected = export(lines, output, initial_context=context, initial_segment=segment)
         for line in lines:
             payload = line.partition('BWTELEMETRY|')[2].strip().split('|')
-            if len(payload) == 4 and payload[0] in ('1', '2') and payload[1] == 'start' and all(payload[2:]):
+            if len(payload) == 4 and payload[0] in ('1', '2', '3') and payload[1] == 'start' and all(payload[2:]):
                 context = '|'.join(payload)
                 segment += 1
         generation = state.get('generation', time.time_ns())
