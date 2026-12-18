@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Warfare — Learning Dashboard</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark">BW</span><div>Bot Warfare<small>Learning dashboard</small></div></div>
+  <div class="connection"><span id="status-dot" class="dot"></span><span id="status" role="status">Connecting…</span><button id="refresh" class="secondary">Refresh</button></div>
+</header>
+<div class="layout">
+<aside>
+  <nav aria-label="Dashboard views">
+    <button class="nav active" data-view="overview">Map analytics</button>
+    <button class="nav" data-view="replay">Replay explorer</button>
+    <button class="nav" data-view="diagnostics">Model &amp; diagnostics</button>
+  </nav>
+  <div class="aside-head">Map coverage <span id="coverage-count">—</span></div>
+  <div id="map-list" class="map-list"></div>
+  <div class="side-note">Local read-only service<br>Telemetry remains on your machine.</div>
+</aside>
+<main>
+  <div id="warning" class="warning" hidden role="status"></div>
+  <div class="page-head"><div><h1 id="heading">Map analytics</h1><p id="subheading">Human and bot telemetry collected from server logs.</p></div><label class="field">Map / mode<select id="map-select"></select></label></div>
+  <div class="stat-grid" id="stats">
+    <article><span>Human samples</span><strong id="human-count">—</strong><small id="human-archives">—</small></article>
+    <article><span>Baseline samples</span><strong id="baseline-count">—</strong><small id="baseline-archives">—</small></article>
+    <article><span>Learned samples</span><strong id="learned-count">—</strong><small id="learned-archives">—</small></article>
+    <article><span>Learned map coverage</span><strong id="map-count">—</strong><small>Recorded map / mode pairs</small></article>
+  </div>
+  <section id="overview" class="view">
+    <div class="section-head"><div><h2 id="map-title">Occupancy</h2><p id="asset-status">Waiting for recorded telemetry.</p></div><div class="controls"><label><input id="heat" type="checkbox" checked> Heatmap</label><label>Opacity <input id="opacity" type="range" min="0" max="100" value="85"></label><span class="legend"></span></div></div>
+    <div class="map-grid">
+      <article class="map-card"><div class="card-head"><h3><span class="cohort-dot human"></span>Human</h3><span id="human-map-samples">—</span></div><canvas id="human-map" width="500" height="440" aria-label="Human occupancy map"></canvas><div id="human-map-foot" class="map-foot">No recorded data</div></article>
+      <article class="map-card"><div class="card-head"><h3><span class="cohort-dot baseline"></span>Before</h3><span id="baseline-map-samples">—</span></div><canvas id="baseline-map" width="500" height="440" aria-label="Baseline bot occupancy map"></canvas><div id="baseline-map-foot" class="map-foot">No recorded data</div></article>
+      <article class="map-card"><div class="card-head"><h3><span class="cohort-dot learned"></span>After</h3><span id="learned-map-samples">—</span></div><canvas id="learned-map" width="500" height="440" aria-label="Learned bot occupancy map"></canvas><div id="learned-map-foot" class="map-foot">Waiting for learned telemetry</div></article>
+    </div>
+    <p class="note">Time-weighted 128-unit cells, common bounds and relative occupancy scale. Floors overlap. Amber = higher share of observed time.</p>
+    <div class="two-col">
+      <article class="panel"><h2>Behaviour breakdown</h2><div class="table-wrap"><table><thead><tr><th>Metric</th><th>Human</th><th>Before</th><th>After</th></tr></thead><tbody id="behaviour"></tbody></table></div></article>
+      <article class="panel"><h2>Similarity to humans</h2><p>Distribution overlap by map and mode. 100 = identical observed distributions.</p><div class="table-wrap"><table><thead><tr><th>Metric</th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody id="similarity"></tbody></table></div><p class="note">Exploratory only; at least 30 observed seconds and two match groups per cohort. Not controlled for weapon or skill.</p></article>
+    </div>
+  </section>
+  <section id="replay" class="view" hidden>
+    <article class="panel">
+      <div class="section-head"><div><h2>Latest recorded clip</h2><p id="replay-info">Select a map and cohort.</p></div><label class="field">Cohort<select id="replay-cohort"><option value="human">Human</option><option value="baseline">Before</option><option value="learned" selected>After</option></select></label></div>
+      <canvas id="replay-map" width="1120" height="580" aria-label="Recorded position replay"></canvas>
+      <div class="playback"><button id="play">Play</button><label class="field">Speed<select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Replay time"><span id="time">0:00 / 0:00</span></div>
+      <p class="note">Actual recent observations, not predicted movement. Dots disappear after gaps; trails stop across life changes. Playback uses the latest indexed match for the chosen cohort.</p>
+    </article>
+  </section>
+  <section id="diagnostics" class="view" hidden>
+    <div class="two-col">
+      <article class="panel"><h2>Validation loss</h2><p id="model-info">Provide the model folder to display training history.</p><canvas id="loss-chart" width="640" height="250" aria-label="Validation loss by epoch"></canvas></article>
+      <article class="panel"><h2>Resource status</h2><p class="note">Host metrics, not game-container CPU or memory.</p><div id="resources"></div></article>
+    </div>
+    <article class="panel spaced"><h2>Policy utilisation</h2><p>Recent diagnostic records from the supplied console log (last 4 MiB). Changed values are not executed actions.</p><div id="policy">No diagnostic source configured.</div></article>
+    <article class="panel spaced"><h2>Archive sources</h2><div class="table-wrap"><table><thead><tr><th>Cohort</th><th>Archives indexed</th><th>Compressed size</th><th>Last archive</th><th>Rejected / excluded</th></tr></thead><tbody id="source-table"></tbody></table></div><p class="note">The dashboard does not modify, delete or retrain from any source.</p></article>
+  </section>
+</main>
+</div>
+<footer>Bot Warfare · Local analytics <span id="last-update"></span></footer>
+</body>
+</html>
