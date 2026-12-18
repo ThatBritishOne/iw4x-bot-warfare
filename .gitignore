@@ -25,13 +25,20 @@ env/
 
 # Machine learning datasets
 /dataset/
+/dataset-*/
 /datasets/
+/datasets-*/
 /snapshot/
+/snapshot-*/
 /archives/
 /training_data/
 /baseline/
+/baseline-*/
 /learned/
+/learned-*/
 /bw-learning/
+/replay-data/
+/replay-data-*/
 
 # Trained models and checkpoints
 /models/
@@ -44,11 +51,19 @@ env/
 
 # Generated analytics
 /analytics/
+/analytics-*/
 /reports/
 /analytics.html
+/analytics-*.html
 /comparison.html
+/comparison-*.html
 /bw-analytics.html
 /replay.html
+/replay-*.html
+/similarity.html
+/similarity-*.html
+/similarity.json
+/similarity-*.json
 
 # Local game assets
 /minimaps/
