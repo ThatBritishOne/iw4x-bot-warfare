@@ -117,7 +117,13 @@ connected()
 	}
 	if ( getdvarint( "bots_personality" ) && getdvarint( "bots_personality_diag" ) )
 	{
-		BotBuiltinPrintConsole( "BWPERSONALITY|assigned|profile=" + self personalityName() + ";map=" + getdvar( "mapname" ) );
+		if ( getdvarint( "bots_diag_summary" ) )
+		{
+			profile = self personalityName();
+			BotDiagCount( "personality_" + profile );
+		}
+		else
+			BotBuiltinPrintConsole( "BWPERSONALITY|assigned|profile=" + self personalityName() + ";map=" + getdvar( "mapname" ) );
 	}
 
 	s.unlocks = self.pers[ "bots" ][ "unlocks" ];
@@ -2965,7 +2971,10 @@ combatDiag( action )
 {
 	if ( getdvarint( "bots_combat_diag" ) )
 	{
-		BotBuiltinPrintConsole( "BWCOMBAT|" + action + "|map=" + getdvar( "mapname" ) + ";time=" + gettime() );
+		if ( getdvarint( "bots_diag_summary" ) )
+			BotDiagCount( action );
+		else
+			BotBuiltinPrintConsole( "BWCOMBAT|" + action + "|map=" + getdvar( "mapname" ) + ";time=" + gettime() );
 	}
 }
 
@@ -3630,7 +3639,10 @@ rememberFailedEdge( from, to )
 	self.bot.failed_edges[ slot ] = edge;
 	if ( getdvarint( "bots_nav_diag" ) )
 	{
-		BotBuiltinPrintConsole( "BWNAV|failed_edge|map=" + getdvar( "mapname" ) + ";from=" + from + ";to=" + to + ";time=" + now );
+		if ( getdvarint( "bots_diag_summary" ) )
+			BotDiagCount( "failed_edge" );
+		else
+			BotBuiltinPrintConsole( "BWNAV|failed_edge|map=" + getdvar( "mapname" ) + ";from=" + from + ";to=" + to + ";time=" + now );
 	}
 }
 
@@ -4326,10 +4338,22 @@ policyBlend( index, base )
 			continue;
 		profiles = level.learnedPolicy[ n ];
 		if ( isdefined( profiles[ class ] ) )
-			return int( base + ( profiles[ class ][ index ] - base ) * influence / 100.0 );
+		{
+			result = int( base + ( profiles[ class ][ index ] - base ) * influence / 100.0 );
+			if ( getdvarint( "bots_policy_diag" ) )
+				BotPolicyCount( index, n, result != base );
+			return result;
+		}
 	}
 	if ( isdefined( level.learnedPolicy[ 0 ] ) && isdefined( level.learnedPolicy[ 0 ][ "all" ] ) )
-		return int( base + ( level.learnedPolicy[ 0 ][ "all" ][ index ] - base ) * influence / 100.0 );
+	{
+		result = int( base + ( level.learnedPolicy[ 0 ][ "all" ][ index ] - base ) * influence / 100.0 );
+		if ( getdvarint( "bots_policy_diag" ) )
+			BotPolicyCount( index, 3, result != base );
+		return result;
+	}
+	if ( getdvarint( "bots_policy_diag" ) )
+		BotPolicyCount( index, 4, false );
 	return base;
 }
 

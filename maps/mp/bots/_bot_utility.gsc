@@ -4013,6 +4013,7 @@ BotDiagWatchdog()
 	while ( !isdefined( level.players ) )
 		wait 0.05;
 	last = gettime();
+	lastHeartbeat = last;
 	ticks = 0;
 	for ( ;; )
 	{
@@ -4023,7 +4024,14 @@ BotDiagWatchdog()
 		if ( !getdvarint( "bots_main_diag" ) )
 			continue;
 		ticks++;
-		BotDiag( "HB", "tick=" + ticks + ";driftms=" + drift + ";players=" + level.players.size );
+		heartbeat = getdvarint( "bots_diag_heartbeat_seconds" );
+		if ( heartbeat < 5 || heartbeat > 60 )
+			heartbeat = 5;
+		if ( now - lastHeartbeat >= heartbeat * 1000 )
+		{
+			BotDiag( "HB", "tick=" + ticks + ";driftms=" + drift + ";players=" + level.players.size );
+			lastHeartbeat = now;
+		}
 		if ( drift >= 250 )
 			BotDiag( "STALL", "driftms=" + drift );
 		if ( ticks % 12 == 0 )
@@ -4052,6 +4060,8 @@ BotDiagCensus()
 loadLearnedPolicy( mapname )
 {
 	level.learnedPolicy = [];
+	level.bw_policy_id = getdvar( "bots_policy_id" );
+	level.bw_policy_status = [];
 	if ( !getdvarint( "bots_learned_policy" ) )
 		return;
 	mode = getdvar( "g_gametype" );
@@ -4062,8 +4072,10 @@ loadLearnedPolicy( mapname )
 	for ( n = 0; n < names.size; n++ )
 	{
 		filename = "learned/" + names[ n ] + "_policy.csv";
+		level.bw_policy_status[ n ] = "missing";
 		if ( !BotBuiltinFileExists( filename ) )
 			continue;
+		level.bw_policy_status[ n ] = "invalid";
 		res = getWaypointLinesFromFile( filename );
 		count = res.lines.size;
 		if ( count && res.lines[ count - 1 ] == "" )
@@ -4099,6 +4111,99 @@ loadLearnedPolicy( mapname )
 			profiles[ parts[ 0 ] ] = values;
 		}
 		if ( valid )
+		{
 			level.learnedPolicy[ n ] = profiles;
+			level.bw_policy_status[ n ] = "" + ( count - 1 );
+		}
 	}
+	if ( getdvarint( "bots_policy_diag" ) )
+		BotBuiltinPrintConsole( "BWPOLICY|load|id=" + level.bw_policy_id + "|map=" + mapname + "|mode=" + mode + "|influence=" + getdvarint( "bots_learned_policy_influence" ) + "|global=" + level.bw_policy_status[ 0 ] + "|mode_rows=" + level.bw_policy_status[ 1 ] + "|map_rows=" + level.bw_policy_status[ 2 ] );
+}
+
+/* Fixed-category diagnostic counts, flushed once per minute. */
+BotDiagCount( kind )
+{
+	if ( !isdefined( level.bw_diag_counts ) )
+		level.bw_diag_counts = [];
+	if ( !isdefined( level.bw_diag_counts[ kind ] ) )
+		level.bw_diag_counts[ kind ] = 0;
+	level.bw_diag_counts[ kind ]++;
+}
+
+BotDiagSummaryReport()
+{
+	if ( !isdefined( level.bw_diag_counts ) )
+		return;
+	if ( getdvarint( "bots_diag_summary" ) )
+	{
+		keys = getarraykeys( level.bw_diag_counts );
+		if ( keys.size )
+		{
+			line = "BWSUMMARY|map=" + getdvar( "mapname" );
+			for ( i = 0; i < keys.size; i++ )
+				line += "|" + keys[ i ] + "=" + level.bw_diag_counts[ keys[ i ] ];
+			BotBuiltinPrintConsole( line );
+		}
+	}
+	level.bw_diag_counts = [];
+}
+
+/* Counts eligible profile resolutions, not executed actions. Scope 4 = miss. */
+BotPolicyCount( index, scope, changed )
+{
+	if ( !isdefined( level.bw_policy_counts ) )
+		level.bw_policy_counts = [];
+	if ( !isdefined( level.bw_policy_counts[ index ] ) )
+	{
+		counter = spawnstruct();
+		counter.scopes = [];
+		for ( i = 0; i < 5; i++ )
+			counter.scopes[ i ] = 0;
+		counter.changed = 0;
+		level.bw_policy_counts[ index ] = counter;
+	}
+	counter = level.bw_policy_counts[ index ];
+	counter.scopes[ scope ]++;
+	if ( changed )
+		counter.changed++;
+}
+
+BotPolicyReport()
+{
+	if ( getdvarint( "bots_policy_diag" ) && getdvarint( "bots_learned_policy" ) && isdefined( level.bw_policy_status ) )
+	{
+		names = [];
+		names[ 0 ] = "crouch";
+		names[ 1 ] = "sprint";
+		names[ 2 ] = "ads";
+		names[ 3 ] = "turn";
+		line = "BWPOLICY|minute|id=" + level.bw_policy_id + "|map=" + getdvar( "mapname" ) + "|mode=" + getdvar( "g_gametype" ) + "|influence=" + getdvarint( "bots_learned_policy_influence" );
+		for ( i = 0; i < 4; i++ )
+		{
+			hits = 0;
+			misses = 0;
+			changed = 0;
+			if ( isdefined( level.bw_policy_counts ) && isdefined( level.bw_policy_counts[ i ] ) )
+			{
+				counter = level.bw_policy_counts[ i ];
+				for ( j = 0; j < 4; j++ )
+					hits += counter.scopes[ j ];
+				misses = counter.scopes[ 4 ];
+				changed = counter.changed;
+			}
+			line += "|" + names[ i ] + "=" + hits + "," + misses + "," + changed;
+		}
+		for ( j = 0; j < 4; j++ )
+		{
+			total = 0;
+			for ( i = 0; i < 4; i++ )
+			{
+				if ( isdefined( level.bw_policy_counts ) && isdefined( level.bw_policy_counts[ i ] ) )
+					total += level.bw_policy_counts[ i ].scopes[ j ];
+			}
+			line += "|scope" + j + "=" + total;
+		}
+		BotBuiltinPrintConsole( line );
+	}
+	level.bw_policy_counts = [];
 }

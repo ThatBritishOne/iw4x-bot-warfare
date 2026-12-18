@@ -34,6 +34,10 @@ init()
 	
 	if ( getdvar( "bots_main_diag" ) == "" )
 		setdvar( "bots_main_diag", 0 );
+	if ( getdvar( "bots_diag_summary" ) == "" )
+		setdvar( "bots_diag_summary", 0 );
+	if ( getdvar( "bots_diag_heartbeat_seconds" ) == "" )
+		setdvar( "bots_diag_heartbeat_seconds", 5 );
 	BotDiag( "MAPINIT", "map=" + getdvar( "mapname" ) + ";gametype=" + getdvar( "g_gametype" ) );
 
 	if ( getdvar( "bots_telemetry_events" ) == "" )
@@ -80,6 +84,10 @@ init()
 		setdvar( "bots_learned_policy", 0 );
 	if ( getdvar( "bots_learned_policy_influence" ) == "" )
 		setdvar( "bots_learned_policy_influence", 10 );
+	if ( getdvar( "bots_policy_diag" ) == "" )
+		setdvar( "bots_policy_diag", 0 );
+	if ( getdvar( "bots_policy_id" ) == "" )
+		setdvar( "bots_policy_id", "unlabelled" );
 	if ( getdvar( "bots_telemetry_baseline" ) == "" )
 		setdvar( "bots_telemetry_baseline", 0 );
 
@@ -1930,6 +1938,8 @@ performanceReportLoop()
 	for ( ;; )
 	{
 		wait 60;
+		BotPolicyReport();
+		BotDiagSummaryReport();
 		if ( isdefined( level.bw_perf_astar_count ) )
 		{
 			if ( getdvarint( "bots_perf_diag" ) )
