@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot Warfare / Decision replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121416;color:#d6dade;font:14px Arial,sans-serif}header{padding:20px 28px;border-bottom:1px solid #383c40}h1{font-size:20px;margin:0}h2{font-size:16px}main{max-width:1300px;margin:auto;padding:24px}.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}select,button{background:#24282c;color:inherit;padding:8px;border:1px solid #484d51}input{accent-color:#eaae55}section{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin:16px 0}article{background:#191c20;border:1px solid #363b40;padding:16px;min-width:0}canvas{width:100%;background:#0e1012;display:block}dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}dd{margin:0;text-align:right;color:#fff}p{line-height:1.5;color:#aeb5bc}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #383c40;padding:8px}#scrub{width:100%;margin-top:12px}@media(max-width:800px){section{grid-template-columns:1fr}}
+</style>
+<header><h1>BOT WARFARE / Decision replay</h1></header><main>
+<div class="controls"><label>Match <select id="match"></select></label><label>Bot <select id="bot"></select></label><button id="play">Play</button><span id="clock"></span></div>
+<section><article><canvas id="canvas" width="850" height="650"></canvas><input id="scrub" aria-label="Sample" type="range" min="0" value="0"><p id="calibration"></p><p>Amber: sampled scan cone (horizontal approximation). Blue: movement destination. Cone does not account for walls, vertical aim, smoke or other visibility checks.</p></article><article><h2>Sampled decision state</h2><dl id="details"></dl><h2>Capture summary</h2><dl id="summary"></dl><p>One-second observations, not exact decision timings. Visible-state duration is a scan counter, not measured reaction latency. Roof traces are approximate.</p></article></section>
+<article><h2>Human vs selected bot: shelter observations</h2><p>Matched map, mode, air threat, Cold-Blooded and streak band; counts are samples, not independent players or causal effects. Human context is optional.</p><table><thead><tr><th>Threat / Cold-Blooded / Streak</th><th>Bot samples</th><th>Bot roof</th><th>Human samples</th><th>Human roof</th></tr></thead><tbody id="comparison"></tbody></table></article><p id="source"></p>
+<script>
+'use strict';
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), names=['Balanced','Aggressive','Defensive','Tactical','Objective','Support','Opportunist'];
+const key=r=>JSON.stringify([r.segment,r.map,r.mode]);
+const options=(el,items)=>{el.replaceChildren();for(const [value,text] of items){const o=document.createElement('option');o.value=value;o.textContent=text;el.append(o);}};
+const matches=[...new Map(data.rows.map(r=>[key(r),r])).entries()];
+options($('match'),matches.map(([k,r])=>[k,r.map+' / '+r.mode+' · '+r.segment]));$('match').value=matches.at(-1)[0];
+let track=[],timer=null,background=null,version=0;
+function list(el,rows){el.replaceChildren();for(const [k,v] of rows){let a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=v;el.append(a,b);}}
+function selectMatch(){stop();const rows=data.rows.filter(r=>key(r)===$('match').value);options($('bot'),[...new Set(rows.map(r=>r.id))].map(id=>[id,'ID '+id]));selectBot();}
+function compareContext(){
+ const groups=new Map(),band=s=>s<6?'0-5':s<12?'6-11':'12+',root=$('comparison');
+ for(const r of track){const k=[r.air,r.cold,band(r.streak)].join(' / ');const g=groups.get(k)||[0,0];g[0]++;g[1]+=r.roof;groups.set(k,g);}
+ root.replaceChildren();
+ for(const [key,v] of groups){const g=(data.human||[]).find(h=>h.map===track[0].map&&h.gametype===track[0].mode&&[h.air_threat,h.cold_blooded,h.streak].join(' / ')===key);const tr=document.createElement('tr');for(const val of [key,v[0],(100*v[1]/v[0]).toFixed(1)+'%',g?.samples??'—',g?(g.roof_fraction*100).toFixed(1)+'%':'—']){const td=document.createElement('td');td.textContent=val;tr.append(td);}root.append(tr);}
+}
+function selectBot(){stop();track=data.rows.filter(r=>key(r)===$('match').value&&String(r.id)===$('bot').value);$('scrub').max=track.length-1;$('scrub').value=0;background=null;const v=++version,bg=data.backgrounds[track[0].map];if(bg){const img=new Image();img.onload=()=>{if(v===version){background=img;draw();}};img.src=bg[3];}
+const rate=k=>Math.round(100*track.filter(r=>r[k]===1).length/track.length)+'%';const air=track.filter(r=>r.air>0);list($('summary'),[['Samples',track.length],['Under roof',rate('roof')],['Air threat samples',air.length],['Roof during threat',air.length?Math.round(100*air.filter(r=>r.roof).length/air.length)+'%':'—'],['Shelter hold samples',track.filter(r=>r.holding).length],['Attack button',rate('attack')]]);compareContext();draw();}
+function draw(){
+ const i=Number($('scrub').value),r=track[i];if(!r)return;
+ const c=$('canvas'),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
+ const bg=data.backgrounds[r.map];let point;
+ if(bg&&background){const [w,h,m]=bg,s=Math.min(c.width/w,c.height/h),ox=(c.width-w*s)/2,oy=(c.height-h*s)/2;ctx.drawImage(background,ox,oy,w*s,h*s);point=(x,y)=>[ox+s*(m[0]*x+m[1]*y+m[2]),oy+s*(m[3]*x+m[4]*y+m[5])];$('calibration').textContent=bg[4]?'Calibrated minimap':'Provisional minimap alignment';}
+ else{const xs=track.flatMap(t=>t.goal?[t.x,t.gx]:[t.x]),ys=track.flatMap(t=>t.goal?[t.y,t.gy]:[t.y]);const loX=Math.min(...xs)-200,loY=Math.min(...ys)-200,hiX=Math.max(...xs)+200,hiY=Math.max(...ys)+200,s=Math.min(c.width/(hiX-loX),c.height/(hiY-loY));point=(x,y)=>[(c.width-(hiX-loX)*s)/2+(x-loX)*s,(c.height-(hiY-loY)*s)/2+(hiY-y)*s];$('calibration').textContent='World-coordinate grid; no calibrated minimap.';}
+ const [x,y]=point(r.x,r.y),yaw=r.yaw*Math.PI/18000;
+ if(r.range>0&&r.dot>=-1000){const half=Math.acos(Math.max(-1,Math.min(1,r.dot/1000)));ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<=40;j++){const a=yaw-half+2*half*j/40;ctx.lineTo(...point(r.x+r.range*Math.cos(a),r.y+r.range*Math.sin(a)));}ctx.closePath();ctx.fillStyle='#eaae552c';ctx.strokeStyle='#eaae55';ctx.fill();ctx.stroke();}
+ ctx.strokeStyle='#eee';ctx.lineWidth=2;for(let j=Math.max(1,i-15);j<=i;j++){const a=track[j-1],b=track[j];if(a.life!==b.life||b.time<=a.time||b.time-a.time>1500)continue;ctx.beginPath();ctx.moveTo(...point(a.x,a.y));ctx.lineTo(...point(b.x,b.y));ctx.stroke();}
+ if(r.goal){ctx.strokeStyle='#58a6ff';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(...point(r.gx,r.gy));ctx.stroke();ctx.setLineDash([]);}
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,5,0,2*Math.PI);ctx.fill();
+ list($('details'),[['Personality',names[r.profile]||'Unknown'],['Skill',r.skill],['Life ID',r.life],['Scan half-angle',r.dot<-1000?'Unavailable':(Math.acos(r.dot/1000)*180/Math.PI).toFixed(1)+'°'],['Scan range',r.range<0?'Unavailable':r.range],['Target state',['None','Visible at scan','Memory / other'][r.state]],['Visible counter',r.visible_ms<0?'—':r.visible_ms+' ms'],['Attack',r.attack?'Pressed':'Released'],['Air threat',r.air],['Cold-Blooded',r.cold?'Yes':'No'],['Roof',r.roof?'Yes':'No'],['Shelter hold',r.holding?'Yes':'No'],['Own streak',r.streak],['Visible enemy streak',r.enemy_streak<0?'—':r.enemy_streak],['Goal',r.goal?[r.gx,r.gy,r.gz].join(', '):'—']]);$('clock').textContent=(r.time/1000).toFixed(1)+' s · '+(i+1)+' / '+track.length;
+}
+function stop(){clearTimeout(timer);timer=null;$('play').textContent='Play';}
+function step(){const i=Number($('scrub').value);if(i>=track.length-1){stop();return;}const dt=track[i+1].time-track[i].time;timer=setTimeout(()=>{$('scrub').value=i+1;draw();step();},Math.max(50,Math.min(1500,dt)));}
+$('play').onclick=()=>{if(timer){stop();return;}if(Number($('scrub').value)>=track.length-1)$('scrub').value=0;$('play').textContent='Pause';draw();step();};$('match').onchange=selectMatch;$('bot').onchange=selectBot;$('scrub').oninput=()=>{stop();draw();};$('source').textContent=data.counts.retained+' retained / '+data.counts.accepted+' accepted · '+data.counts.rejected+' rejected. Local report; keep private.';selectMatch();
+</script></main></html>

@@ -4349,3 +4349,64 @@ phase12ContextSample()
 		life = self.bw_telemetry_life;
 	BotBuiltinPrintConsole( "BWCONTEXT|1|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) + "|" + gettime() + "|" + self.bw_telemetry_id + "|" + life + "|" + ( self phase12Streak() ) + "|" + ( self phase12AirThreat() ) + "|" + cold + "|" + roof + "|" + speed + "|" + ( self getstance() ) + "|" + int( self playerads() * 100 ) );
 }
+
+/* One selected bot, sampled by the existing one-second bot telemetry loop.
+   This records decision state, not hidden opponents' positions. */
+phase13TraceSample()
+{
+	if ( !isdefined( self.bot ) || !isdefined( self.bot_pers ) )
+		return;
+	now = gettime();
+	dotValue = -1001;
+	radius = -1;
+	if ( isdefined( self.bot.phase13_scan_time ) && now - self.bot.phase13_scan_time <= 1000 )
+	{
+		dotValue = self.bot.phase13_dot;
+		radius = self.bot.phase13_range;
+	}
+	state = 0;
+	visibleMs = -1;
+	streak = -1;
+	if ( isdefined( self.bot.target ) && isdefined( self.bot.target.entity ) )
+	{
+		state = 2;
+		if ( self.bot.target.trace_time && !self.bot.target.no_trace_time )
+		{
+			state = 1;
+			if ( isplayer( self.bot.target.entity ) )
+				streak = self.bot.target.entity phase12Streak();
+		}
+		if ( isdefined( self.bot.target.human_visible_ms ) )
+			visibleMs = self.bot.target.human_visible_ms;
+	}
+	goal = ( 0, 0, 0 );
+	hasGoal = 0;
+	if ( isdefined( self.bot.towards_goal ) )
+	{
+		goal = self.bot.towards_goal;
+		hasGoal = 1;
+	}
+	holding = 0;
+	if ( isdefined( self.bot.phase12_air_hold ) && now < self.bot.phase12_air_hold )
+		holding = 1;
+	roof = 0;
+	if ( self phase12Roof( self.origin ) )
+		roof = 1;
+	profile = -1;
+	if ( isdefined( self.bot_pers.personality ) )
+		profile = self.bot_pers.personality;
+	life = 0;
+	if ( isdefined( self.bw_telemetry_life ) )
+		life = self.bw_telemetry_life;
+	angles = self getplayerangles();
+	pos = self.origin;
+	attack = 0;
+	if ( self attackbuttonpressed() )
+		attack = 1;
+	record = "BWTRACE|1|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) + "|" + now + "|" + self.bw_telemetry_id + "|" + life + "|" + int( pos[ 0 ] ) + "|" + int( pos[ 1 ] ) + "|" + int( pos[ 2 ] ) + "|" + int( angles[ 1 ] * 100 ) + "|" + profile + "|" + ( self phase12Skill() ) + "|" + dotValue + "|" + radius + "|" + state + "|" + visibleMs + "|" + attack;
+	cold = 0;
+	if ( self _hasperk( "specialty_coldblooded" ) )
+		cold = 1;
+	record += "|" + ( self phase12AirThreat() ) + "|" + roof + "|" + holding + "|" + ( self phase12Streak() ) + "|" + streak + "|" + hasGoal + "|" + int( goal[ 0 ] ) + "|" + int( goal[ 1 ] ) + "|" + int( goal[ 2 ] ) + "|" + cold;
+	BotBuiltinPrintConsole( record );
+}

@@ -36,11 +36,12 @@
       <article class="panel"><h2>Similarity to humans</h2><p>Distribution overlap by map and mode. 100 = identical observed distributions.</p><div class="table-wrap"><table><thead id="similarity-head"></thead><tbody id="similarity"></tbody></table></div><p class="note">Exploratory only; at least 30 observed seconds and two match groups per cohort. Not controlled for weapon or skill. Changes are percentage points of overlap, not proof of better gameplay.</p></article>
     </div>
     <article class="panel spaced"><div class="section-head"><div><h2>Map-by-map change</h2><p id="progress-summary">Waiting for comparable observations.</p></div></div><div class="table-wrap"><table><thead id="progress-head"></thead><tbody id="progress"></tbody></table></div><p class="note">Equal weight per eligible metric within each map/mode. Only paired metrics are included; missing observations are never treated as zero.</p></article>
+    <article class="panel spaced"><h2>Personality and skill</h2><p class="note">Observed bot seconds by cohort and profile; not a causal effect of personality.</p><div class="table-wrap"><table><thead><tr><th>Cohort</th><th>Personality</th><th>Skill</th><th>Seconds</th><th>Speed</th><th>Stationary</th><th>Crouch</th><th>Firing</th></tr></thead><tbody id="profile-body"></tbody></table></div></article>
   </section>
   <section id="replay" class="view" hidden>
     <article class="panel">
       <div class="section-head"><div><h2>Latest recorded clip</h2><p id="replay-info">Select a map and cohort.</p></div><label class="field">Cohort<select id="replay-cohort"></select></label></div>
-      <canvas id="replay-map" width="1120" height="580" aria-label="Recorded position replay"></canvas>
+      <label class="field">Player / bot ID <select id="replay-player"></select></label><canvas id="replay-map" width="1120" height="580" aria-label="Recorded position replay"></canvas>
       <div class="playback"><button id="play">Play</button><label class="field">Speed<select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label><input id="scrub" type="range" min="0" max="0" value="0" aria-label="Replay time"><span id="time">0:00 / 0:00</span></div>
       <p class="note">Actual recent observations, not predicted movement. Dots disappear after gaps; trails stop across life changes. Playback uses the latest indexed match for the chosen cohort.</p>
     </article>
@@ -53,6 +54,7 @@
     <article class="panel spaced"><h2>Candidate evaluation</h2><p>Independent held-out match groups; equal-group offline prediction loss. Not a live gameplay comparison.</p><div id="candidate">No candidate comparison supplied.</div></article>
     <article class="panel spaced"><h2>Policy utilisation</h2><p>Recent diagnostic records from the supplied console log (last 4 MiB). Changed values are not executed actions.</p><div id="policy">No diagnostic source configured.</div></article>
     <article class="panel spaced"><h2>Performance diagnostics</h2><p>Recent console windows, at most 4 MiB per supplied log. Counts are diagnostic reports, not matched wall-clock periods or CPU measurements.</p><div class="table-wrap"><table><thead id="perf-head"></thead><tbody id="perf-body"></tbody></table></div><p class="note" id="perf-note"></p></article>
+    <article class="panel spaced"><h2>Recent tactical events</h2><p class="note">Live console summary windows for all bots; counts are not rates or unique bots. Enable bots_diag_summary for aggregate events.</p><div class="table-wrap"><table><thead><tr><th>Map</th><th>Windows</th><th>Event</th><th>Count</th></tr></thead><tbody id="event-body"></tbody></table></div></article>
     <article class="panel spaced"><h2>Archive sources</h2><div class="table-wrap"><table><thead><tr><th>Cohort</th><th>Archives indexed</th><th>Samples</th><th>Compressed size</th><th>Last archive</th><th>Rejected / excluded</th></tr></thead><tbody id="source-table"></tbody></table></div><p class="note">The dashboard does not modify, delete or retrain from any source.</p></article>
   </section>
 </main>

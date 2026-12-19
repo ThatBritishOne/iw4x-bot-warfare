@@ -1684,6 +1684,15 @@ target_loop( obj_info )
 			}
 		}
 	}
+	// Cache the actual scan limits only for the selected diagnostic bot.
+	if ( isdefined( level.bw_trace_id ) && level.bw_trace_id > 0 && isdefined( self.bw_telemetry_id ) && level.bw_trace_id == self.bw_telemetry_id )
+	{
+		self.bot.phase13_scan_time = theTime;
+		self.bot.phase13_dot = int( myFov * 1000 );
+		self.bot.phase13_range = -1;
+		if ( humanVision )
+			self.bot.phase13_range = visionRange;
+	}
 	ignoreSmoke = ( issubstr( self getcurrentweapon(), "_thermal_" ) && adsAmount >= 0.9 && !self isemped() );
 	vehEnt = undefined;
 	

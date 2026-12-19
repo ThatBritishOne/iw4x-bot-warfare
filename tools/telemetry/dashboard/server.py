@@ -102,7 +102,7 @@ def model_history(directory):
 
 
 def optional_data(args, diagnostic_cache=None):
-    result = dict(policy=None, live_policy=None, performance={}, model=None, model_histories=[], candidate=None, resources={}, warnings=[])
+    result = dict(policy=None, live_policy=None, performance={}, behaviour_events={}, model=None, model_histories=[], candidate=None, resources={}, warnings=[])
     sources = [('Live', args.log)] if args.log else []
     sources.extend(getattr(args, 'performance_log', []) or [])
     for name, source in sources:
@@ -122,6 +122,7 @@ def optional_data(args, diagnostic_cache=None):
             if name == 'Live':
                 result['policy'] = summary['policy']
                 result['live_policy'] = summary['latest_policy']
+                result['behaviour_events'] = summary['events']
         except (OSError, ValueError, OverflowError):
             result['warnings'].append(f'{name} diagnostic log unavailable.')
     if args.log and policy_report is None:

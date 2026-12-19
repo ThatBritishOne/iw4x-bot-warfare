@@ -1,21 +1,46 @@
-name: main
+name: Validation
 
-on: [push]
+on: [push, pull_request, workflow_dispatch]
 
 jobs:
-  main-win:
-    name: Test on Windows
+  scripts:
+    name: GSC parse check (not IW4x runtime)
     runs-on: windows-latest
-
     steps:
-      - name: Check out files
-        uses: actions/checkout@main
-
-      - name: Setup gsc-tool
-        uses: xensik/setup-gsc-tool@v1
+      - uses: actions/checkout@v4
+      - uses: xensik/setup-gsc-tool@v1
         with:
           version: '1.4.0'
+      - run: gsc-tool.exe -m parse -g iw5 -s pc .
 
-      - name: Compile test script
-        run: |
-          gsc-tool.exe -m parse -g iw5 -s pc .
+  tools:
+    name: Portable tools
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tools/release/check.py --node
+      - run: python tools/release/package.py bot-warfare-runtime.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-candidate-${{ matrix.os }}
+          path: bot-warfare-runtime.zip
+
+  ml:
+    name: Optional ML tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python tools/release/check.py --torch

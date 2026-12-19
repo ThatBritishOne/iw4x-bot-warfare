@@ -89,3 +89,12 @@ Desktop.ini
 *.tmp
 *.bak
 *.old
+
+# Release and diagnostic outputs
+/dist/
+/build/
+/benchmark-*/
+/decision-report*.html
+/context-report*.json
+/scriptdata/learned/
+/scriptdata/bot_personalities.csv

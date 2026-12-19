@@ -4,6 +4,7 @@ let cohorts = ['human','baseline','learned'];
 let labels = {human:'Human',baseline:'Baseline',learned:'After'};
 let learnedCohorts = ['learned'], model = 'learned', reference = 'baseline';
 let configured = false, mapCardsKey = '';
+const profiles=['Balanced','Aggressive','Defensive','Tactical','Objective','Support','Opportunist'];
 const metrics = [['Occupancy','coverage'],['Speed','speed'],['Stance','stance'],['Stationary','stationary'],['ADS','ads'],['Recent firing','firing']];
 const visibleCohorts = () => [...new Set(['human','baseline',reference,model])];
 const scoreCohorts = () => [...new Set(['baseline',reference,model])];
@@ -248,6 +249,11 @@ function renderMap(){
   for(const [name,key,format] of [['Samples','samples',fmt],['Valid transitions','transitions',fmt],['Observed seconds','seconds',fmt],['Match groups','matches',fmt],['Stationary time','stationary',pct],['Mean speed (units/s)','speed',fmt],['Crouch time','crouch',pct],['Prone time','prone',pct],['ADS ≥ 50%','ads',pct],['Recent firing','firing',pct]]){
     row(body,[name,...visible.map(c=>format(d?.cohorts[c]?.[key]))]);
   }
+  const profileBody=$('profile-body');profileBody.replaceChildren();
+  for(const c of visible)for(const p of d?.cohorts[c]?.personalities||[]){
+    row(profileBody,[label(c),profiles[p.profile]||'Unknown',fmt(p.skill),fmt(p.seconds),fmt(p.speed),pct(p.stationary),pct(p.crouch),pct(p.firing)]);
+  }
+  if(!profileBody.children.length)row(profileBody,['No classified bot transitions','—','—','—','—','—','—','—']);
   const scores=$('similarity');scores.replaceChildren();
   head($('similarity-head'),['Metric',...scoreKeys.map(label),label(model)+' − '+label(reference)]);
   for(const [name,k] of metrics){
@@ -279,6 +285,10 @@ function stop(){playing=false;cancelAnimationFrame(frame);$('play').textContent=
 function loadClip(){
   stop();const c=$('replay-cohort').value;
   const rows=data?.cohorts[c]?.replay||[];
+  const select=$('replay-player'),prior=select.value,ids=[...new Set(rows.map(r=>r[1]))].sort((a,b)=>a-b);
+  select.replaceChildren();const all=element('option','All');all.value='all';select.append(all);
+  for(const id of ids){const opt=element('option','ID '+id);opt.value=String(id);select.append(opt);}
+  select.value=ids.map(String).includes(prior)?prior:'all';
   const end=rows.length?rows[rows.length-1][0]:0, start=rows.length?rows[0][0]:0;
   clip={rows,start,end,data,image,key:selection};clipTime=0;
   $('scrub').max=Math.max(0,end-start);$('scrub').value=0;$('play').disabled=!rows.length||end===start;
@@ -294,6 +304,7 @@ function drawReplay(){
   const t=clip.start+clipTime,players=new Map();
   for(const r of clip.rows){
     if(r[0]>t)break;
+    if($('replay-player').value!=='all'&&String(r[1])!==$('replay-player').value)continue;
     if(r[0]<t-10000)continue;
     if(!players.has(r[1]))players.set(r[1],[]);
     players.get(r[1]).push(r);
@@ -390,6 +401,11 @@ function renderDiagnostics(){
     }
   }
   renderPerformance(o.performance||{});
+  const events=$('event-body');events.replaceChildren();
+  for(const [map,report] of Object.entries(o.behaviour_events||{}))
+    for(const [kind,count] of Object.entries(report.counts))
+      row(events,[map,fmt(report.windows),kind.replaceAll('_',' '),fmt(count)]);
+  if(!events.children.length)row(events,['No summary records','—','—','—']);
   const t=$('source-table');t.replaceChildren();
   for(const c of cohorts){
     const s=o.cohorts?.[c];row(t,[labels[c],s?fmt(s.archives)+' / '+fmt(s.total_archives):'—',fmt(s?.samples),bytes(s?.indexed_bytes),s?.latest?timefmt(s.latest):'—',s?fmt(s.invalid)+' / '+fmt(s.excluded):'—']);
@@ -442,7 +458,7 @@ $('reference-select').addEventListener('change',e=>{
 $('refresh').addEventListener('click',()=>refresh(true));
 $('heat').addEventListener('change',renderMap);$('opacity').addEventListener('input',renderMap);
 $('history-select').addEventListener('change',renderHistory);
-$('replay-cohort').addEventListener('change',loadClip);$('play').addEventListener('click',play);
+$('replay-player').addEventListener('change',drawReplay);$('replay-cohort').addEventListener('change',loadClip);$('play').addEventListener('click',play);
 $('scrub').addEventListener('input',e=>{stop();clipTime=Number(e.target.value);drawReplay();});
 refresh();
 setInterval(()=>{if(!document.hidden)refresh();},15000);

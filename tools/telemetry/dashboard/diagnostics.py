@@ -78,8 +78,42 @@ def latest_policy(lines, parser):
     return None
 
 
+def events(lines):
+    # Bounded map/key allowlist; never expose arbitrary raw console text.
+    categories = {'air_shelter_hold','air_shelter_selected','failed_edge',
+                  'retreat_selected','flank_selected','sound_investigate',
+                  'cover_selected','spacing_selected','reload_selected','nade_selected'}
+    categories.update('personality_'+name for name in ('balanced','aggressive','defensive','tactical','objective','support','opportunist'))
+    result = {}
+    for line in lines:
+        _, marker, payload = line.partition('BWSUMMARY|')
+        if not marker:
+            continue
+        fields = payload.strip().split('|')
+        if not fields[0].startswith('map='):
+            continue
+        name=fields[0][4:]
+        if not IDENTITY.fullmatch(name) or (name not in result and len(result)>=128):
+            continue
+        try:
+            values=dict(f.split('=',1) for f in fields[1:])
+            if len(values)!=len(fields)-1:
+                continue
+            counts={k:int(v) for k,v in values.items() if k in categories}
+            if any(not 0<=v<=2**31-1 for v in counts.values()):
+                continue
+        except ValueError:
+            continue
+        if counts:
+            bucket=result.setdefault(name, {'windows':0,'counts':{}})
+            bucket['windows']+=1
+            for k,v in counts.items():
+                bucket['counts'][k]=bucket['counts'].get(k,0)+v
+    return result
+
+
 def summarise(lines, parser):
     policy = parser(lines) if parser is not None else None
     ids = sorted({g['id'] for g in policy['groups'] if IDENTITY.fullmatch(g['id'])}) if policy else []
     return dict(performance=performance(lines), policy=policy, policy_ids=ids,
-                latest_policy=latest_policy(lines, parser))
+                latest_policy=latest_policy(lines, parser), events=events(lines))

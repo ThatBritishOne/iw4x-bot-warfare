@@ -88,6 +88,9 @@ init()
 		setdvar( "bots_policy_diag", 0 );
 	if ( getdvar( "bots_policy_id" ) == "" )
 		setdvar( "bots_policy_id", "unlabelled" );
+	if ( getdvar( "bots_trace_id" ) == "" )
+		setdvar( "bots_trace_id", 0 ); // opt-in match-local bot telemetry ID
+
 	if ( getdvar( "bots_telemetry_baseline" ) == "" )
 		setdvar( "bots_telemetry_baseline", 0 );
 
@@ -1778,6 +1781,7 @@ telemetryLoop()
 	level.bw_telemetry_version = 2;
 	level.bw_baseline_active = false;
 	level.bw_baseline_next = 0;
+	level.bw_trace_id = 0;
 
 	for ( ;; )
 	{
@@ -1785,6 +1789,7 @@ telemetryLoop()
 		{
 			level.bw_telemetry_active = false;
 			level.bw_baseline_active = false;
+			level.bw_trace_id = 0;
 			wait 1;
 			continue;
 		}
@@ -1820,6 +1825,9 @@ telemetryLoop()
 			level.bw_baseline_next = 0;
 		}
 		level.bw_baseline_active = baseline;
+		level.bw_trace_id = 0;
+		if ( baseline )
+			level.bw_trace_id = getdvarint( "bots_trace_id" );
 		baselineDue = baseline && gettime() >= level.bw_baseline_next;
 		if ( baselineDue )
 			level.bw_baseline_next = gettime() + 1000;
@@ -1908,6 +1916,8 @@ telemetrySample( baseline )
 		record += "|" + profile + "|" + skill;
 	}
 	BotBuiltinPrintConsole( record );
+	if ( baseline && level.bw_trace_id == self.bw_telemetry_id )
+		self phase13TraceSample();
 	if ( !baseline && getdvarint( "bots_telemetry_context" ) )
 	{
 		if ( !isdefined( self.bw_context_next ) || gettime() >= self.bw_context_next )

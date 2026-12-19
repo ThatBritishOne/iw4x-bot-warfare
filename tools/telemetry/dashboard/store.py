@@ -41,7 +41,12 @@ def parse(row):
     yaw = optional(row, 'yaw_cd')
     if yaw is not None and abs(yaw) > 36000:
         raise ValueError('invalid yaw')
-    return (m, mode), segment, player, (time, x, y, z, vx, vy, vz, stance, life, ads, fire, yaw)
+    profile, skill = optional(row, 'personality'), optional(row, 'skill')
+    if profile not in range(7):
+        profile = None
+    if skill not in range(1, 8):
+        skill = None
+    return (m, mode), segment, player, (time, x, y, z, vx, vy, vz, stance, life, ads, fire, yaw, profile, skill)
 
 
 def valid_dt(a, b):
@@ -65,6 +70,7 @@ class Bucket:
         self.hist = {k: Counter() for k in ('coverage', 'speed', 'stance', 'stationary', 'ads', 'firing')}
         self.replay = deque(maxlen=REPLAY_ROWS)
         self.replay_group = None
+        self.profiles = {}
 
     def observe(self, group, player, obs, old):
         self.rows += 1
@@ -72,7 +78,7 @@ class Bucket:
             self.replay.clear()
             self.replay_group = group
         # Only actual observations; no extrapolation or model inference.
-        self.replay.append([obs[0], player, obs[1], obs[2], obs[3], obs[7], obs[8], obs[11]])
+        self.replay.append([obs[0], player, obs[1], obs[2], obs[3], obs[7], obs[8], obs[11], obs[12], obs[13]])
         if old is None:
             return
         dt = valid_dt(old, obs)
@@ -91,6 +97,13 @@ class Bucket:
         self.hist['stance'][old[7]] += dt
         self.hist['stationary'][speed < 32] += dt
         self.hist['firing'][old[10]] += dt
+        if old[12] is not None and old[12:] == obs[12:]:
+            profile = self.profiles.setdefault((old[12], old[13]), Counter())
+            profile['ms'] += dt
+            profile['speed_ms'] += speed*dt
+            profile['stationary'] += dt * (speed < 32)
+            profile['crouch'] += dt * (old[7] == 'crouch')
+            profile['firing'] += dt * old[10]
         if old[9] is not None:
             self.hist['ads'][min(4, old[9] // 25)] += dt
 
@@ -105,6 +118,13 @@ class Bucket:
                       firing=percent(self.hist['firing'][1], self.ms),
                       ads=percent(sum(v for k, v in a.items() if k >= 2), sum(a.values())))
         if detail:
+            result['personalities'] = [
+                dict(profile=p, skill=k, seconds=round(v['ms']/1000, 2),
+                     speed=round(v['speed_ms']/v['ms'], 1),
+                     stationary=percent(v['stationary'], v['ms']),
+                     crouch=percent(v['crouch'], v['ms']),
+                     firing=percent(v['firing'], v['ms']))
+                for (p,k),v in sorted(self.profiles.items(), key=lambda item: (item[0][0], item[0][1] or 0))]
             result['cells'] = [[x, y, v] for (x, y), v in self.hist['coverage'].items()]
             result['replay'] = sorted(self.replay, key=lambda r: r[0])
         return result
