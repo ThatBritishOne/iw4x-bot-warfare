@@ -54,7 +54,7 @@ def asset(root, name):
 
 
 def optional_data(args):
-    result = dict(policy=None, model=None, resources={}, warnings=[])
+    result = dict(policy=None, model=None, candidate=None, resources={}, warnings=[])
     if args.log:
         if policy_report is None:
             result['warnings'].append('Policy diagnostics parser not installed; install Phase 11H.')
@@ -82,6 +82,19 @@ def optional_data(args):
             result['model'] = model
         except (OSError, ValueError, KeyError, TypeError):
             result['warnings'].append('Model metrics unavailable.')
+    # Only expose aggregate offline metrics, never checkpoints, group IDs or raw rows.
+    if getattr(args, 'candidate_dir', None):
+        try:
+            c = read_json(args.candidate_dir / 'comparison.json', 8*1024*1024)
+            reference, candidate = float(c['reference_loss']), float(c['candidate_loss'])
+            groups, wins = int(c['groups']), int(c['wins'])
+            if not all(math.isfinite(v) and v >= 0 for v in (reference,candidate)) or not 0 <= wins <= groups or groups < 3:
+                raise ValueError('Invalid candidate metrics')
+            result['candidate'] = dict(label=args.candidate_dir.name,
+                reference_loss=reference, candidate_loss=candidate, groups=groups,
+                wins=wins, recommended_for_live_trial=candidate < reference and wins > groups/2)
+        except (OSError, ValueError, KeyError, TypeError):
+            result['warnings'].append('Candidate comparison unavailable.')
     try:
         usage = shutil.disk_usage(args.human if args.human.exists() else Path.cwd())
         result['resources']['disk_free'] = usage.free
@@ -222,6 +235,7 @@ def main():
     p.add_argument('--minimaps',type=Path)
     p.add_argument('--log',type=Path)
     p.add_argument('--model-dir',type=Path)
+    p.add_argument('--candidate-dir',type=Path,help='Optional offline candidate comparison; does not change the active model')
     p.add_argument('--port',type=int,default=8765)
     p.add_argument('--interval',type=int,default=60)
     p.add_argument('--max-archives',type=int,default=2000)

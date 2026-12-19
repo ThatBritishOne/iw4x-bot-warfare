@@ -249,6 +249,15 @@ function renderDiagnostics(){
     ctx.strokeStyle='#84aee0';ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));ctx.stroke();
     ctx.fillStyle='#a9b6c3';ctx.fillText('Epoch 1',42,c.height-10);ctx.fillText('Epoch '+vals.length,c.width-85,c.height-10);
   }
+  const candidateBox=$('candidate'), candidate=o.candidate;
+  candidateBox.replaceChildren();
+  if(!candidate)candidateBox.append(element('p','Provide --candidate-dir with comparison.json to see the offline comparison.'));
+  else{
+    candidateBox.append(element('h3',candidate.label));
+    for(const [k,v] of [['Reference loss',candidate.reference_loss.toFixed(4)],['Candidate loss',candidate.candidate_loss.toFixed(4)],['Groups improved',candidate.wins+' / '+candidate.groups],['Review',candidate.recommended_for_live_trial?'Eligible for a manual live trial':'Keep the reference policy']]){
+      const d=element('div',null,'resource-row');d.append(element('span',k),element('strong',v));candidateBox.append(d);
+    }
+  }
   const resources=$('resources');resources.replaceChildren();
   for(const [k,v] of [['Disk free',bytes(r.disk_free)],['Disk capacity',bytes(r.disk_total)],['Host 1-minute load',fmt(r.host_load_1m)],['Host available RAM',bytes(r.host_memory_available)],['Host total RAM',bytes(r.host_memory_total)]]){
     const d=element('div',null,'resource-row');d.append(element('span',k),element('strong',v));resources.append(d);

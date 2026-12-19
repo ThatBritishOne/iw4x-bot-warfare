@@ -58,6 +58,7 @@
       <article class="panel"><h2>Validation loss</h2><p id="model-info">Provide the model folder to display training history.</p><canvas id="loss-chart" width="640" height="250" aria-label="Validation loss by epoch"></canvas></article>
       <article class="panel"><h2>Resource status</h2><p class="note">Host metrics, not game-container CPU or memory.</p><div id="resources"></div></article>
     </div>
+    <article class="panel spaced"><h2>Candidate evaluation</h2><p>Independent held-out match groups; equal-group offline prediction loss. Not a live gameplay comparison.</p><div id="candidate">No candidate comparison supplied.</div></article>
     <article class="panel spaced"><h2>Policy utilisation</h2><p>Recent diagnostic records from the supplied console log (last 4 MiB). Changed values are not executed actions.</p><div id="policy">No diagnostic source configured.</div></article>
     <article class="panel spaced"><h2>Archive sources</h2><div class="table-wrap"><table><thead><tr><th>Cohort</th><th>Archives indexed</th><th>Compressed size</th><th>Last archive</th><th>Rejected / excluded</th></tr></thead><tbody id="source-table"></tbody></table></div><p class="note">The dashboard does not modify, delete or retrain from any source.</p></article>
   </section>
