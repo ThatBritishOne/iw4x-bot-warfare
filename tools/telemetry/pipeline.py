@@ -13,6 +13,7 @@ import time
 
 from cleanup import cleanup
 from export import export
+from context import export_context
 
 
 def atomic_json(path, data):
@@ -22,6 +23,7 @@ def atomic_json(path, data):
 
 
 def collect(args):
+    contextual = getattr(args, 'context', False)
     root = args.directory.resolve()
     root.mkdir(parents=True, exist_ok=True)
     archives = root / 'archives'
@@ -32,17 +34,17 @@ def collect(args):
     except FileExistsError:
         raise SystemExit('Collector already running, or stale lock exists. Verify no collector is running before removing the lock directory.')
     try:
-        cleanup(archives, args.days, args.max_mib * 1024**2, True)
-        if shutil.disk_usage(root).free < args.min_free_mib * 1024**2:
-            print('Collection paused: insufficient free disk space.', file=sys.stderr)
-            return
         state_path = root / 'state.json'
         state = json.loads(state_path.read_text()) if state_path.exists() else {}
-        if state and (state.get('baseline', False) != args.baseline or state.get('learned', False) != getattr(args, 'learned', False)):
+        if state and (state.get('baseline', False) != args.baseline or state.get('learned', False) != getattr(args, 'learned', False) or state.get('contextual', False) != contextual):
             raise SystemExit('Use a separate output directory for each telemetry cohort.')
         source = args.log.resolve()
         if state and state['source'] != str(source):
             raise SystemExit('Use a separate output directory for each log source.')
+        cleanup(archives, args.days, args.max_mib * 1024**2, True)
+        if shutil.disk_usage(root).free < args.min_free_mib * 1024**2:
+            print('Collection paused: insufficient free disk space.', file=sys.stderr)
+            return
         with source.open('rb') as stream:
             stat = os.fstat(stream.fileno())
             identity = [stat.st_dev, stat.st_ino]
@@ -69,7 +71,10 @@ def collect(args):
         segment = state.get('segment', 0)
         lines = data.decode('utf-8', errors='replace').splitlines()
         output = io.StringIO()
-        accepted, rejected = export(lines, output, initial_context=context, initial_segment=segment, baseline=args.baseline, learned=getattr(args, 'learned', False))
+        if contextual:
+            accepted, rejected = export_context(lines, output, initial_context=context, initial_segment=segment)
+        else:
+            accepted, rejected = export(lines, output, initial_context=context, initial_segment=segment, baseline=args.baseline, learned=getattr(args, 'learned', False))
         for line in lines:
             payload = line.partition('BWLEARNED|' if getattr(args, 'learned', False) else 'BWBASELINE|' if args.baseline else 'BWTELEMETRY|')[2].strip().split('|')
             if len(payload) == 4 and payload[0] in ('1', '2', '3') and payload[1] == 'start' and all(payload[2:]):
@@ -77,7 +82,7 @@ def collect(args):
                 segment += 1
         generation = state.get('generation', time.time_ns())
         if not state:
-            atomic_json(state_path, dict(source=str(source), identity=identity, offset=0, anchor='', context='', segment=0, generation=generation, baseline=args.baseline, learned=getattr(args, 'learned', False)))
+            atomic_json(state_path, dict(source=str(source), identity=identity, offset=0, anchor='', context='', segment=0, generation=generation, baseline=args.baseline, learned=getattr(args, 'learned', False), contextual=contextual))
         # Stable name for retries after archive publication but before checkpoint.
         digest = hashlib.sha256(data).hexdigest()[:20]
         name = f'{generation}-{offset}-{digest}.csv.gz'
@@ -94,7 +99,7 @@ def collect(args):
                     os.replace(temp_path, target)
                 finally:
                     temp_path.unlink(missing_ok=True)
-        atomic_json(state_path, dict(source=str(source), identity=identity, offset=new_offset, anchor=new_anchor, context=context, segment=segment, generation=generation, baseline=args.baseline, learned=getattr(args, 'learned', False)))
+        atomic_json(state_path, dict(source=str(source), identity=identity, offset=new_offset, anchor=new_anchor, context=context, segment=segment, generation=generation, baseline=args.baseline, learned=getattr(args, 'learned', False), contextual=contextual))
         cleanup(archives, args.days, args.max_mib * 1024**2, True)
         print(f'Accepted {accepted}; rejected {rejected}; offset {new_offset}.')
     finally:
@@ -112,6 +117,7 @@ def main():
     cohorts = parser.add_mutually_exclusive_group()
     cohorts.add_argument('--baseline', action='store_true')
     cohorts.add_argument('--learned', action='store_true')
+    cohorts.add_argument('--context', action='store_true', help='Collect Phase 12 human context into a separate directory.')
     args = parser.parse_args()
     if min(args.days, args.max_mib, args.min_free_mib, args.batch_mib) < 1:
         parser.error('Limits must be positive.')

@@ -262,6 +262,16 @@ Damage direction can prompt an approximate look direction without granting visib
 - Check compile/runtime logs, map rotation, CPU, memory and BWPERF before wider deployment.
 - Disable `bots_human_perception` to return to legacy targeting if regressions occur.
 
+### Situational intelligence
+
+Optional named bot personalities, shelter seeking, streak-aware risk and
+target prioritisation, skill-based perception and additional fairness
+restrictions are available for isolated testing. All new options default to
+off; existing learned policies and telemetry formats remain compatible.
+See [Phase 12 configuration, limitations and test plan](tools/telemetry/PHASE12.md)
+and [example configuration](botwarfare-phase12.example.cfg). The independent
+human context stream supports future training, not automatic online learning.
+
 ## Performance and stability
 
 ### Stability diagnostics and navigation safeguards

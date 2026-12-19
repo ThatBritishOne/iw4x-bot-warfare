@@ -3895,7 +3895,15 @@ personalityChance( action, base )
 			}
 			break;
 	}
-	return self adaptiveBehaviorChance( action, int( clamp( base * factor / 100.0, 0, 100 ) ) );
+	chance = self adaptiveBehaviorChance( action, int( clamp( base * factor / 100.0, 0, 100 ) ) );
+	if ( getdvarint( "bots_streak_preserve" ) && self phase12Skill() >= 4 && self phase12Streak() >= 6 )
+	{
+		if ( action == "sprint" )
+			chance = int( chance * 0.8 );
+		if ( action == "camp" )
+			chance = int( min( 100, chance + min( 15, ( self phase12Streak() ) ) ) );
+	}
+	return chance;
 }
 
 /*
@@ -3962,6 +3970,8 @@ loadLearnedCombat( mapname )
 	profiles = [];
 	for ( i = 1; i < res.lines.size; i++ )
 	{
+		if ( res.lines[ i ] == "" )
+			continue;
 		parts = strtok( res.lines[ i ], "," );
 		if ( parts.size != 2 )
 			return;
@@ -4206,4 +4216,136 @@ BotPolicyReport()
 		BotBuiltinPrintConsole( line );
 	}
 	level.bw_policy_counts = [];
+}
+
+
+/* Phase 12: optional map-local name assignments, exact case-insensitive names. */
+loadNamedPersonalities()
+{
+	level.bw_named_personalities = [];
+	if ( !getdvarint( "bots_personality_named" ) || !BotBuiltinFileExists( "bot_personalities.csv" ) )
+		return;
+	res = getWaypointLinesFromFile( "bot_personalities.csv" );
+	if ( res.lines.size > 257 )
+		return;
+	for ( i = 0; i < res.lines.size; i++ )
+	{
+		if ( res.lines[ i ] == "" )
+			continue;
+		parts = strtok( res.lines[ i ], "," );
+		if ( parts.size != 2 )
+			continue;
+		profile = namedPersonalityIndex( tolower( parts[ 1 ] ) );
+		if ( profile < 0 || parts[ 0 ] == "" || parts[ 0 ].size > 64 )
+			continue;
+		key = tolower( parts[ 0 ] );
+		if ( !isdefined( level.bw_named_personalities[ key ] ) )
+			level.bw_named_personalities[ key ] = profile;
+	}
+}
+
+namedPersonalityIndex( name )
+{
+	switch ( name )
+	{
+		case "balanced": return 0;
+		case "aggressive":
+		case "rush":
+		case "rusher": return 1;
+		case "defensive":
+		case "defender": return 2;
+		case "tactical":
+		case "flanker": return 3;
+		case "objective": return 4;
+		case "support": return 5;
+		case "opportunist": return 6;
+	}
+	return -1;
+}
+
+phase12Skill()
+{
+	return int( max( 1, min( 7, self.bot_pers.skill.base ) ) );
+}
+
+phase12Fair()
+{
+	return getdvarint( "bots_human_perception" ) && getdvarint( "bots_human_fairness" );
+}
+
+phase12Awareness()
+{
+	return getdvarint( "bots_human_perception" ) && getdvarint( "bots_skill_awareness" );
+}
+
+phase12Streak()
+{
+	if ( !isdefined( self.bw_life_streak ) )
+		return 0;
+	return self.bw_life_streak;
+}
+
+/* Only use observed game state; unknown ownership is not treated as hostile. */
+phase12EnemyOwner( owner )
+{
+	if ( !isdefined( owner ) || !isplayer( owner ) || owner == self )
+		return false;
+	if ( !level.teambased )
+		return true;
+	return isdefined( owner.team ) && isdefined( self.team ) && owner.team != self.team;
+}
+
+/* 0 none, 1 Harrier, 2 helicopter, 3 AC-130. No enemy coordinates returned. */
+phase12AirThreat()
+{
+	if ( isdefined( level.ac130player ) && self phase12EnemyOwner( level.ac130player ) )
+		return 3;
+	if ( isdefined( level.chopper ) )
+	{
+		if ( isdefined( level.chopper.gunner ) && self phase12EnemyOwner( level.chopper.gunner ) )
+			return 2;
+		if ( isdefined( level.chopper.owner ) && self phase12EnemyOwner( level.chopper.owner ) )
+			return 2;
+	}
+	if ( isdefined( level.harriers ) )
+	{
+		for ( i = 0; i < level.harriers.size && i < 16; i++ )
+		{
+			plane = level.harriers[ i ];
+			if ( !isdefined( plane ) )
+				continue;
+			if ( isdefined( plane.owner ) )
+			{
+				if ( self phase12EnemyOwner( plane.owner ) )
+					return 1;
+				continue;
+			}
+			if ( level.teambased && isdefined( plane.team ) && isdefined( self.team ) && plane.team != self.team )
+				return 1;
+		}
+	}
+	return 0;
+}
+
+/* Approximate roof test, not a guarantee against splash damage. */
+phase12Roof( pos )
+{
+	start = pos + ( 0, 0, 55 );
+	return !bullettracepassed( start, start + ( 0, 0, 768 ), false, self );
+}
+
+/* Independent context stream: does not alter BWTELEMETRY schema or existing training. */
+phase12ContextSample()
+{
+	roof = 0;
+	if ( self phase12Roof( self.origin ) )
+		roof = 1;
+	cold = 0;
+	if ( self _hasperk( "specialty_coldblooded" ) )
+		cold = 1;
+	speed = int( distance( ( 0, 0, 0 ), self getvelocity() ) );
+	life = 0;
+	if ( isdefined( self.bw_telemetry_life ) )
+		life = self.bw_telemetry_life;
+	BotBuiltinPrintConsole( "BWCONTEXT|1|" + getdvar( "mapname" ) + "|" + getdvar( "g_gametype" ) + "|" + gettime() + "|" + self.bw_telemetry_id + "|" + life + "|" + ( self phase12Streak() ) + "|" + ( self phase12AirThreat() ) + "|" + cold + "|" + roof + "|" + speed + "|" + ( self getstance() ) + "|" + int( self playerads() * 100 ) );
 }

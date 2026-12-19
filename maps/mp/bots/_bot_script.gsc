@@ -1142,6 +1142,8 @@ onKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc,
 		return;
 	}
 	
+	if ( self phase12Fair() )
+		return; // no hidden killer location persisted across a respawn
 	self.killerlocation = eAttacker.origin;
 	self.lastkiller = eAttacker;
 }
@@ -2478,6 +2480,8 @@ CampAtSpot( origin, anglePos )
 */
 bot_think_follow_loop()
 {
+	if ( self phase12Fair() && !level.teambased )
+		return;
 	follows = [];
 	distSq = self.bot_pers.skill.help_dist * self.bot_pers.skill.help_dist;
 	
@@ -3912,6 +3916,15 @@ bot_listen_to_steps_loop()
 		return;
 	}
 	
+	if ( self phase12Awareness() && randomint( 100 ) >= 20 + ( self phase12Skill() ) * 11 )
+		return;
+	if ( self phase12Fair() || self phase12Awareness() )
+	{
+		pos = heard.origin;
+		pos = ( int( pos[ 0 ] / 256 ) * 256 + randomintrange( -128, 129 ), int( pos[ 1 ] / 256 ) * 256 + randomintrange( -128, 129 ), self.origin[ 2 ] + 40 );
+		self maps\mp\bots\_bot_internal::humanNotice( pos, 1 );
+		return;
+	}
 	self BotNotifyBotEvent( "heard_target", "start", heard );
 	
 	if ( bullettracepassed( self geteye(), heard gettagorigin( "j_spineupper" ), false, heard ) )
@@ -4000,6 +4013,19 @@ bot_uav_think_loop()
 			continue;
 		}
 		
+		if ( self phase12Fair() || self phase12Awareness() )
+		{
+			pos = undefined;
+			if ( hasRadar && !player _hasperk( "specialty_coldblooded" ) )
+				pos = player.origin;
+			else if ( isdefined( player.bw_radar_shot_time ) && gettime() - player.bw_radar_shot_time < 1000 && isdefined( player.bw_radar_shot_pos ) )
+				pos = player.bw_radar_shot_pos;
+			if ( !isdefined( pos ) || distancesquared( self.origin, pos ) > dist )
+				continue;
+			pos = ( int( pos[ 0 ] / 256 ) * 256, int( pos[ 1 ] / 256 ) * 256, self.origin[ 2 ] + 40 );
+			self maps\mp\bots\_bot_internal::humanNotice( pos, 1 );
+			return;
+		}
 		distFromPlayer = distancesquared( self.origin, player.origin );
 		
 		if ( distFromPlayer > dist )
@@ -4068,6 +4094,13 @@ bot_uav_think()
 			continue;
 		}
 		
+		if ( self phase12Awareness() )
+		{
+			if ( randomint( 100 ) >= 10 + ( self phase12Skill() ) * 11 )
+				continue;
+			if ( self hasThreat() && self phase12Skill() <= 4 )
+				continue;
+		}
 		self bot_uav_think_loop();
 	}
 }
@@ -4077,6 +4110,8 @@ bot_uav_think()
 */
 bot_revenge_think()
 {
+	if ( self phase12Fair() )
+		return;
 	self endon( "death" );
 	self endon( "disconnect" );
 	
@@ -4981,6 +5016,13 @@ bot_attack_vehicle( target )
 */
 getKillstreakTargetLocation()
 {
+	if ( self phase12Fair() )
+	{
+		// Only use a recent visual observation; no hidden opponent scan.
+		if ( !isdefined( self.bot.target ) || !isdefined( self.bot.target.entity ) || !isplayer( self.bot.target.entity ) || !self.bot.target.combat_observed || gettime() - self.bot.target.trace_time_time > 2000 )
+			return undefined;
+		return self.bot.target.last_seen_pos;
+	}
 	location = undefined;
 	players = [];
 	
@@ -5517,7 +5559,7 @@ BotLookAtRandomThing( obj_target )
 	
 	nearestEnemy = undefined;
 	
-	for ( i = 0; i < level.players.size; i++ )
+	for ( i = 0; i < level.players.size && !self phase12Fair(); i++ )
 	{
 		player = level.players[ i ];
 		

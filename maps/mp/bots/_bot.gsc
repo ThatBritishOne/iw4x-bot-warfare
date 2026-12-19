@@ -495,6 +495,28 @@ init()
 	level thread fixGamemodes();
 	level thread fixPredMissile();
 	
+	if ( getdvar( "bots_personality_named" ) == "" )
+		setdvar( "bots_personality_named", 0 );
+
+	if ( getdvar( "bots_air_shelter" ) == "" )
+		setdvar( "bots_air_shelter", 0 );
+
+	if ( getdvar( "bots_streak_preserve" ) == "" )
+		setdvar( "bots_streak_preserve", 0 );
+
+	if ( getdvar( "bots_streak_priority" ) == "" )
+		setdvar( "bots_streak_priority", 0 );
+
+	if ( getdvar( "bots_telemetry_context" ) == "" )
+		setdvar( "bots_telemetry_context", 0 );
+
+	if ( getdvar( "bots_human_fairness" ) == "" )
+		setdvar( "bots_human_fairness", 0 );
+
+	if ( getdvar( "bots_skill_awareness" ) == "" )
+		setdvar( "bots_skill_awareness", 0 );
+
+	loadNamedPersonalities();
 	level thread onPlayerConnect();
 	level thread addNotifyOnAirdrops();
 	level thread watchScrabler();
@@ -664,6 +686,14 @@ onPlayerDamage( eInflictor, eAttacker, iDamage, iDFlags, sMeansOfDeath, sWeapon,
 */
 onPlayerKilled( eInflictor, eAttacker, iDamage, sMeansOfDeath, sWeapon, vDir, sHitLoc, timeOffset, deathAnimDuration )
 {
+	// Count lifetime kills as a kill-feed proxy, not engine reward progress.
+	self.bw_life_streak = 0;
+	if ( isdefined( eAttacker ) && isplayer( eAttacker ) && eAttacker != self && ( !level.teambased || ( isdefined( self.team ) && isdefined( eAttacker.team ) && self.team != eAttacker.team ) ) )
+	{
+		if ( !isdefined( eAttacker.bw_life_streak ) )
+			eAttacker.bw_life_streak = 0;
+		eAttacker.bw_life_streak++;
+	}
 	if ( getdvarint( "bots_telemetry_events" ) && getdvarint( "bots_telemetry" ) )
 		self telemetryCombatEvent( eAttacker, iDamage, "death" );
 
@@ -1655,6 +1685,14 @@ onWeaponFired()
 	for ( ;; )
 	{
 		self waittill( "weapon_fired" );
+		if ( self phase12Fair() || self phase12Awareness() )
+		{
+			if ( !issubstr( self getcurrentweapon(), "_silencer" ) )
+			{
+				self.bw_radar_shot_time = gettime();
+				self.bw_radar_shot_pos = self.origin;
+			}
+		}
 		if ( getdvarint( "bots_combat_hearing" ) )
 		{
 			self.bots_sound_time = gettime();
@@ -1870,6 +1908,14 @@ telemetrySample( baseline )
 		record += "|" + profile + "|" + skill;
 	}
 	BotBuiltinPrintConsole( record );
+	if ( !baseline && getdvarint( "bots_telemetry_context" ) )
+	{
+		if ( !isdefined( self.bw_context_next ) || gettime() >= self.bw_context_next )
+		{
+			self.bw_context_next = gettime() + 1000;
+			self phase12ContextSample();
+		}
+	}
 }
 
 telemetryLifeWatcher()
@@ -1880,6 +1926,9 @@ telemetryLifeWatcher()
 	{
 		self waittill( "spawned_player" );
 		self.bw_telemetry_life++;
+		self.bw_life_streak = 0;
+		self.bw_radar_shot_time = undefined;
+		self.bw_radar_shot_pos = undefined;
 	}
 }
 

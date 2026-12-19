@@ -115,6 +115,12 @@ connected()
 	{
 		s.personality = randomint( 7 );
 	}
+	if ( getdvarint( "bots_personality_named" ) && isdefined( level.bw_named_personalities ) )
+	{
+		key = tolower( self.name );
+		if ( isdefined( level.bw_named_personalities[ key ] ) )
+			s.personality = level.bw_named_personalities[ key ];
+	}
 	if ( getdvarint( "bots_personality" ) && getdvarint( "bots_personality_diag" ) )
 	{
 		if ( getdvarint( "bots_diag_summary" ) )
@@ -279,6 +285,10 @@ resetBotVars()
 	self.bot.human_notice_until = 0;
 	self.bot.human_notice_priority = 0;
 	self.bot.human_target_since = 0;
+	self.bot.phase12_attention_next = 0;
+	self.bot.phase12_attention_roll = 0;
+	self.bot.phase12_air_next = 0;
+	self.bot.phase12_air_hold = 0;
 	self.bot.script_target = undefined;
 	self.bot.script_target_offset = undefined;
 	self.bot.targets = [];
@@ -788,7 +798,7 @@ watchUsingMinigun()
 			self switchtoweapon( "heli_remote_mp" );
 		}
 		
-		if ( isdefined( self.bot.target ) )
+		if ( isdefined( self.bot.target ) && ( !self phase12Fair() || ( isdefined( self.bot.target.entity ) && self.bot.target.trace_time && !self.bot.target.no_trace_time ) ) )
 		{
 			self thread pressFire();
 		}
@@ -815,7 +825,7 @@ watchAc130Weapon()
 			self switchtoweapon( "ac130_105mm_mp" );
 		}
 		
-		if ( isdefined( self.bot.target ) )
+		if ( isdefined( self.bot.target ) && ( !self phase12Fair() || ( isdefined( self.bot.target.entity ) && self.bot.target.trace_time && !self.bot.target.no_trace_time ) ) )
 		{
 			self thread pressFire();
 		}
@@ -862,6 +872,8 @@ spawned()
 	self thread stance();
 	self thread onNewEnemy();
 	self thread walk();
+	if ( getdvarint( "bots_air_shelter" ) )
+		self thread phase12AirInterrupt();
 	self thread watchHoldBreath();
 	self thread watchGrenadeFire();
 	self thread watchPickupGun();
@@ -958,6 +970,8 @@ watchC4Thrown( c4 )
 				continue;
 			}
 			
+			if ( self phase12Fair() && ( !isreallyalive( self ) || !isdefined( self.bot.target ) || self.bot.target.entity != player || !self.bot.target.trace_time || !self phase12PlayerVisible( player ) ) )
+				continue;
 			if ( distancesquared( c4.origin, player.origin ) > 200 * 200 )
 			{
 				continue;
@@ -1522,6 +1536,8 @@ targetObjUpdateTraced( obj, daDist, lastSeenPos, theTime, isScriptObj, usingRemo
 	}
 	
 	obj.no_trace_time = 0;
+	if ( !usingRemote && ( self phase12Fair() || self phase12Awareness() ) )
+		deltaTime = min( deltaTime, int( level.bots_target_update_interval * 1000 ) );
 	obj.human_visible_ms += int( deltaTime * timeMulti );
 	obj.trace_time += int( deltaTime * timeMulti );
 	obj.dist = daDist;
@@ -1637,6 +1653,9 @@ target_loop( obj_info )
 	
 	usingRemote = self isusingremote();
 	humanVision = getdvarint( "bots_human_perception" ) && !usingRemote;
+	fair = humanVision && getdvarint( "bots_human_fairness" );
+	awareness = humanVision && getdvarint( "bots_skill_awareness" );
+	skill = self phase12Skill();
 	visionRange = 15000;
 	if ( humanVision )
 	{
@@ -1654,6 +1673,16 @@ target_loop( obj_info )
 			visionRange = 15000;
 		if ( getdvarint( "bots_human_weapon_vision" ) )
 			visionRange = self humanWeaponRange( visionRange );
+		if ( awareness )
+		{
+			myFov = max( myFov, min( 0.97, myFov + ( 7 - skill ) * 0.025 ) );
+			visionRange = int( visionRange * ( 72 + skill * 4 ) / 100.0 );
+			if ( gettime() >= self.bot.phase12_attention_next )
+			{
+				self.bot.phase12_attention_next = gettime() + 500;
+				self.bot.phase12_attention_roll = randomint( 100 );
+			}
+		}
 	}
 	ignoreSmoke = ( issubstr( self getcurrentweapon(), "_thermal_" ) && adsAmount >= 0.9 && !self isemped() );
 	vehEnt = undefined;
@@ -1691,6 +1720,9 @@ target_loop( obj_info )
 			}
 			
 			ent = self.bot.script_target;
+			// Player targets must pass the normal perception scan, even when scripted.
+			if ( fair && isplayer( ent ) )
+				continue;
 			key = ent getentitynumber() + "";
 			entOrigin = ent.origin;
 			daDist = distancesquared( self.origin, entOrigin );
@@ -1778,13 +1810,24 @@ target_loop( obj_info )
 						getConeDotForward( player.origin, self.origin, myForward ) >= myFov )
 						
 						&& ( ( ignoreSmoke && !player _hasperk( "specialty_coldblooded" ) ) || SmokeTrace( myEye, player.origin, level.smokeradius ) ||
-						daDist < level.bots_maxknifedistance * 4 )
+						( !fair && daDist < level.bots_maxknifedistance * 4 ) )
 						
 						&& player canSeePlayerBones( myEye, theTime, is_visible_engine ) );
-					if ( humanVision && getdvarint( "bots_human_partial_visibility" ) && canTargetPlayer )
+					if ( awareness && canTargetPlayer && ( !isObjDef || !obj.trace_time ) )
+					{
+						attention = 8 + ( 7 - skill ) * 8;
+						if ( hasTarget && self.bot.target.entity != player )
+							attention += ( 7 - skill ) * 5;
+						if ( getConeDotForward( player.origin, self.origin, myForward ) < 0.9 && self.bot.phase12_attention_roll < attention )
+							canTargetPlayer = false;
+					}
+					if ( humanVision && ( getdvarint( "bots_human_partial_visibility" ) || fair ) && canTargetPlayer )
 						canTargetPlayer = checkTraceForBone( myEye, player gettagorigin( "j_head" ) ) || checkTraceForBone( myEye, player gettagorigin( "j_spineupper" ) );
 					if ( humanVision && !canTargetPlayer && !hasTarget && getdvarint( "bots_human_peripheral" ) && daDist < 1200 * 1200 && getConeDotForward( player.origin, self.origin, myForward ) >= 0.15 && getConeDotForward( player.origin, self.origin, myForward ) < myFov && lengthsquared( player getvelocity() ) > 6400 && SmokeTrace( myEye, player.origin, level.smokeradius ) && checkTraceForBone( myEye, player gettagorigin( "j_spineupper" ) ) )
-						self humanNotice( player.origin + ( randomintrange( -64, 65 ), randomintrange( -64, 65 ), 40 ), 1 );
+					{
+						if ( !awareness || self.bot.phase12_attention_roll < 15 + skill * 11 )
+							self humanNotice( player.origin + ( randomintrange( -64, 65 ), randomintrange( -64, 65 ), 40 ), 1 );
+					}
 				}
 			}
 			
@@ -1862,7 +1905,14 @@ target_loop( obj_info )
 	
 	for ( i = bestKeys.size - 1; i >= 0; i-- )
 	{
-		theDist = bestTargets[ bestKeys[ i ] ].dist;
+		candidate = bestTargets[ bestKeys[ i ] ];
+		theDist = candidate.dist;
+		// No location access or priority boost for unobserved enemies.
+		if ( humanVision && getdvarint( "bots_streak_priority" ) && candidate.trace_time && isplayer( candidate.entity ) && skill >= 5 )
+		{
+			if ( candidate.entity phase12Streak() >= 12 )
+				theDist = int( theDist * 0.7 );
+		}
 		
 		if ( theDist > closest )
 		{
@@ -2184,6 +2234,8 @@ aim_loop()
 				if ( minimum > 1500 )
 					minimum = 1500;
 				minimum += self.bot.target.human_react;
+				if ( self phase12Awareness() )
+					minimum += ( 7 - ( self phase12Skill() ) ) * 65;
 				if ( self.bot.target.human_visible_ms < minimum )
 					reaction_time = 2147483647;
 				if ( reaction_time < minimum )
@@ -2279,6 +2331,9 @@ aim_loop()
 				if ( isplay )
 				{
 					aimpos = target gettagorigin( bone );
+					// A fresh trace prevents aiming/firing at a live but newly hidden bone.
+					if ( humanAim && self phase12Fair() && !self phase12PlayerVisible( target, aimpos ) )
+						return;
 					aimpos += offset;
 					aimpos += aimoffset;
 					aimpos += ( 0, 0, nadeAimOffset );
@@ -2780,6 +2835,8 @@ combatSoundGoal()
 		return undefined;
 	}
 	self.bot.combat_sound_seen = best.bots_sound_time;
+	if ( self phase12Awareness() && randomint( 100 ) >= 25 + ( self phase12Skill() ) * 10 )
+		return undefined;
 	pos = best.bots_sound_pos;
 	pos = ( int( pos[ 0 ] / 256 ) * 256 + randomintrange( -128, 129 ), int( pos[ 1 ] / 256 ) * 256 + randomintrange( -128, 129 ), pos[ 2 ] );
 	wp = getNearestWaypoint( pos );
@@ -2991,7 +3048,10 @@ combatShouldRetreat( weap )
 	{
 		return false;
 	}
-	if ( self.health <= ( self adaptiveRetreatHealth( self personalityTacticalScale( "retreat_health", 25 ) ) ) )
+	threshold = self adaptiveRetreatHealth( self personalityTacticalScale( "retreat_health", 25 ) );
+	if ( getdvarint( "bots_streak_preserve" ) && self phase12Skill() >= 4 && self phase12Streak() >= 6 )
+		threshold = min( 65, threshold + min( 25, ( self phase12Streak() ) ) );
+	if ( self.health <= threshold )
 	{
 		return true;
 	}
@@ -3003,6 +3063,8 @@ combatShouldRetreat( weap )
 */
 walk_loop()
 {
+	if ( getdvarint( "bots_air_shelter" ) && self phase12Shelter() )
+		return;
 	hasTarget = ( ( isdefined( self.bot.target ) && isdefined( self.bot.target.entity ) && !self.bot.prio_objective ) || isdefined( self.bot.jav_loc ) );
 	
 	if ( hasTarget )
@@ -3225,7 +3287,16 @@ strafe( target )
 	self endon( "kill_goal" );
 	self thread killWalkOnEvents();
 	
-	angles = vectortoangles( vectornormalize( target.origin - self.origin ) );
+	pos = self.origin;
+	if ( self phase12Fair() )
+	{
+		if ( !isdefined( self.bot.target ) || self.bot.target.entity != target )
+			return;
+		pos = self.bot.target.last_seen_pos;
+	}
+	else
+		pos = target.origin;
+	angles = vectortoangles( vectornormalize( pos - self.origin ) );
 	anglesLeft = ( 0, angles[ 1 ] + 90, 0 );
 	anglesRight = ( 0, angles[ 1 ] - 90, 0 );
 	
@@ -3748,6 +3819,12 @@ do_knife_target( target )
 		return;
 	}
 	
+	if ( self phase12Fair() )
+	{
+		self.bot.knifing_target = undefined;
+		self BotBuiltinBotMeleeParams( 0, 0 );
+		return;
+	}
 	dist = distance( target.origin, self.origin );
 	
 	if ( !self _hasperk( "specialty_extendedmelee" ) && dist > getdvarfloat( "aim_automelee_range" ) )
@@ -4293,6 +4370,8 @@ humanMemoryTime()
 		ms = 500;
 	if ( ms > 5000 )
 		ms = 5000;
+	if ( self phase12Awareness() )
+		ms = max( 500, int( ms * ( 44 + ( self phase12Skill() ) * 8 ) / 100.0 ) );
 	return ms;
 }
 
@@ -4360,4 +4439,117 @@ policyBlend( index, base )
 policyAdsDuration()
 {
 	return 0.05 + ( self policyBlend( 2, 0 ) / 100.0 ) * 0.1;
+}
+
+
+/* Fresh visibility check for ground combat; never expands the target scan cone. */
+phase12PlayerVisible( player, bonePos )
+{
+	if ( !isdefined( player ) || !isplayer( player ) || !isreallyalive( player ) )
+		return false;
+	if ( level.teambased && self.team == player.team )
+		return false;
+	eye = self geteye();
+	cone = max( 0, min( 0.95, getdvarfloat( "bots_human_vision_dot" ) ) );
+	range = max( 512, min( 15000, getdvarint( "bots_human_vision_range" ) ) );
+	if ( distancesquared( self.origin, player.origin ) > range * range || getConeDot( player.origin, self.origin, self getplayerangles() ) < cone )
+		return false;
+	thermal = issubstr( self getcurrentweapon(), "_thermal_" ) && self playerads() >= 0.9 && !self isemped() && !player _hasperk( "specialty_coldblooded" );
+	if ( !thermal && !SmokeTrace( eye, player.origin, level.smokeradius ) )
+		return false;
+	if ( isdefined( bonePos ) )
+		return checkTraceForBone( eye, bonePos );
+	return checkTraceForBone( eye, player gettagorigin( "j_head" ) ) || checkTraceForBone( eye, player gettagorigin( "j_spineupper" ) );
+}
+
+/* Bounded shelter search; respect scripted objectives and movement locks. */
+phase12Shelter()
+{
+	if ( self.bot.prio_objective || isdefined( self.bot.script_goal ) || self.bot.climbing || self inLastStand() || self isusingremote() || isdefined( self.bot.jav_loc ) )
+		return false;
+	if ( gettime() < self.bot.phase12_air_hold )
+		return true;
+	if ( gettime() < self.bot.phase12_air_next )
+		return false;
+	self.bot.phase12_air_next = gettime() + 3000 + randomint( 1000 );
+	threat = self phase12AirThreat();
+	if ( !threat )
+		return false;
+	chance = 5 + ( self phase12Skill() ) * 12;
+	if ( threat == 1 )
+		chance = int( chance * 0.75 );
+	if ( getdvarint( "bots_personality" ) && self.bot_pers.personality == 2 )
+		chance = min( 95, chance + 10 );
+	if ( getdvarint( "bots_personality" ) && self.bot_pers.personality == 1 )
+		chance = max( 5, chance - 10 );
+	if ( self _hasperk( "specialty_coldblooded" ) )
+		chance = int( chance * 0.5 );
+	if ( randomint( 100 ) >= chance )
+		return false;
+	if ( self phase12Roof( self.origin ) )
+	{
+		self.bot.phase12_air_hold = self.bot.phase12_air_next;
+		if ( getdvarint( "bots_diag_summary" ) )
+			BotDiagCount( "air_shelter_hold" );
+		return true;
+	}
+	limit = maps\mp\bots\_bot::performanceTacticalLimit();
+	if ( limit > 0 && !maps\mp\bots\_bot::performancePermit( "tactical", limit ) )
+		return false;
+	if ( !level.waypoints.size )
+		return false;
+	wp = getNearestWaypoint( self.origin );
+	if ( !isdefined( wp ) || wp < 0 || wp >= level.waypoints.size )
+		return false;
+	children = level.waypoints[ wp ].children;
+	if ( !isdefined( children ) || !children.size )
+		return false;
+	best = undefined;
+	bestDist = 640 * 640;
+	start = randomint( children.size );
+	for ( i = 0; i < children.size && i < maps\mp\bots\_bot::performanceCandidateLimit(); i++ )
+	{
+		child = children[ ( start + i ) % children.size ];
+		if ( !isdefined( child ) || child < 0 || child >= level.waypoints.size )
+			continue;
+		pos = level.waypoints[ child ].origin;
+		dist = distancesquared( self.origin, pos );
+		if ( dist >= bestDist || dist < 48 * 48 || !self phase12Roof( pos ) )
+			continue;
+		best = pos;
+		bestDist = dist;
+	}
+	if ( !isdefined( best ) )
+		return false;
+	if ( getdvarint( "bots_diag_summary" ) )
+		BotDiagCount( "air_shelter_selected" );
+	else
+		self combatDiag( "air_shelter_selected" );
+	self doWalk( best, 24, false );
+	self.bot.towards_goal = undefined;
+	self.bot.next_wp = -1;
+	self.bot.second_next_wp = -1;
+	return true;
+}
+
+/* Wake normal navigation once when a new air threat arrives; no extra pathfinding. */
+phase12AirInterrupt()
+{
+	self endon( "death" );
+	self endon( "disconnect" );
+	level endon( "game_ended" );
+	previous = 0;
+	for ( ;; )
+	{
+		wait 2 + randomint( 10 ) * 0.1;
+		if ( !getdvarint( "bots_air_shelter" ) )
+			continue;
+		threat = self phase12AirThreat();
+		if ( threat && threat != previous && !self.bot.prio_objective && !isdefined( self.bot.script_goal ) && !self.bot.climbing && !self.bot.isfrozen && !self.bot.stop_move && !self isusingremote() )
+		{
+			self.bot.phase12_air_next = 0;
+			self notify( "kill_goal" );
+		}
+		previous = threat;
+	}
 }
