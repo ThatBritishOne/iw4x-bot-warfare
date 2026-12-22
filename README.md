@@ -40,6 +40,7 @@ The in-game menu is opened using Action Slot 2 (default 5). Navigate with WASD a
 
 Telemetry and learning are off by default. Training is performed separately; a trained neural network is not required on the game server. Keep telemetry and player behaviour reports private unless you have appropriate permission to share them.
 
+- [Bot Warfare Manager (desktop and remote agent preview)](docs/MANAGER-DESKTOP.md)
 - [Telemetry, retention and learning workflow](docs/LEARNING.md)
 - [Live dashboard](tools/telemetry/dashboard/README.md)
 - [Minimap setup](tools/telemetry/MINIMAPS.md)

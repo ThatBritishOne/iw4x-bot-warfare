@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bot Warfare Manager</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><strong>Bot Warfare</strong><span>Manager</span><span class="local">Local workspace</span></header>
+<main><h1>Management overview</h1><form id="login"><label for="token">Local access token</label><input id="token" type="password" required autocomplete="off"><button>Connect</button></form><p id="notice" role="status">Enter the token from your private manager data directory.</p>
+<section id="content" hidden><div class="metrics" id="metrics"></div>
+<h2>Telemetry cohorts</h2><div class="table"><table><thead><tr><th>Cohort</th><th>Live archives</th><th>Historical archives</th><th>Live size</th></tr></thead><tbody id="cohorts"></tbody></table></div>
+<h2>Training jobs</h2><div class="table"><table><thead><tr><th>Model</th><th>State</th><th>Stage</th><th>Candidate loss</th><th>Trial eligible</th></tr></thead><tbody id="jobs"></tbody></table></div>
+<h2>Release bundles</h2><p id="releases"></p>
+<h2>Deployment history</h2><div class="table"><table><thead><tr><th>Transaction</th><th>Action</th><th>State</th></tr></thead><tbody id="transactions"></tbody></table></div>
+<p class="muted">Read-only view. Training, deployment and rollback require explicit local commands. For per-map heatmaps and comparisons use the manager analytics command.</p>
+</section></main><script src="/app.js"></script></body></html>
