@@ -4,6 +4,8 @@
 
 - Add optional single-bot decision capture, per-profile analytics and matched frame-time checks.
 - Add portable runtime packaging, installation and rollback documentation, configuration presets and cross-platform Python CI.
+- Retire standalone manager UI; keep headless HiveOps integration and private developer tooling.
+- Add allowlisted runtime packaging of reviewed aggregate prelearned profiles, with no training data or checkpoints.
 - Runtime compatibility and performance comparison remain release gates.
 
 ### Fork development highlights

@@ -1,0 +1,3 @@
+[
+  { "Name": "BM3", "Port": 8767, "TokenFile": "/path/to/private/monitor-token" }
+]

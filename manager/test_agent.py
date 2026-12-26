@@ -1,11 +1,12 @@
 import http.client
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import tempfile
 import threading
 import time
 import unittest
 from zipfile import ZipFile
+from unittest.mock import patch
 
 from manager import agent, core, collector
 from manager.client import LocalClient, RemoteClient
@@ -122,7 +123,7 @@ class AgentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.client.download_human(dest)
 
-    def test_local_desktop_client(self):
+    def test_local_headless_client(self):
         client=LocalClient(self.data)
         self.assertFalse(client.overview()['status']['runtime_present'])
         with self.assertRaises(ValueError):
@@ -131,21 +132,25 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(result['action'],'configure')
         self.assertEqual(client.overview()['history']['transactions'][0]['id'],result['transaction'])
 
+    @patch('manager.service.ROOT',PurePosixPath('/opt/bot-warfare'))
+    @patch('manager.service.sys.executable','/usr/bin/python3')
     def test_agent_service_unit_distinct(self):
         from manager.service import unit
-        old,old_body=unit(self.data,'agent')
-        new,new_body=unit(self.data,'agent',True,8768)
+        data=PurePosixPath('/home/agent/manager')
+        old,old_body=unit(data,'agent')
+        new,new_body=unit(data,'agent',True,8768)
         self.assertNotEqual(old,new)
         self.assertIn('"run"',old_body)
         self.assertIn('"agent" "--port" "8768"',new_body)
         self.assertIn('User=agent',new_body)
 
-    def test_desktop_analytics_subprocess_lifetime(self):
+    def test_analytics_subprocess_lifetime(self):
         import socket
         from manager.client import AnalyticsSession
         with socket.socket() as s:
             s.bind(('127.0.0.1',0))
             port=s.getsockname()[1]
+        original=set(self.data.iterdir())
         session=AnalyticsSession(self.data,port=port)
         try:
             conn=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
@@ -157,3 +162,5 @@ class AgentTests(unittest.TestCase):
             finally:conn.close()
         finally:session.close()
         self.assertIsNotNone(session.process.poll())
+        self.assertEqual(set(self.data.iterdir()),original)
+        session.close()

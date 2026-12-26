@@ -2,9 +2,9 @@
 
 # IW4x Bot Warfare
 
-An enhanced fork of [IW4 Bot Warfare](https://github.com/ineedbots/iw4_bot_warfare) for [IW4x](https://iw4x.io/). Play multiplayer maps with AI-controlled opponents or teammates, with configurable difficulty, tactical behaviour and optional offline learning.
+An enhanced fork of [IW4 Bot Warfare](https://github.com/ineedbots/iw4_bot_warfare) for [IW4x](https://iw4x.io/). Play multiplayer maps with AI-controlled opponents or teammates, with configurable difficulty, tactical behaviour and reviewed prelearned behaviour profiles.
 
-**Status: pre-release beta candidate.** Dedicated-server testing is underway; local, LAN and private-match performance and compatibility are not yet certified. The new gameplay switches default to off. Normal gameplay does not require Python, Docker, CUDA, telemetry or a trained model.
+**Status: pre-release beta candidate.** Dedicated-server testing is underway; local, LAN and private-match performance and compatibility are not yet certified. Fresh installations of a prelearned release use its bundled aggregate policy; explicit game settings take precedence. Other experimental gameplay switches remain opt-in. Playing requires no Python, Docker, CUDA, telemetry, account or manager.
 
 ## What is new
 
@@ -12,8 +12,8 @@ An enhanced fork of [IW4 Bot Warfare](https://github.com/ineedbots/iw4_bot_warfa
 - Optional vision cones, reaction delays, attention limits and short-term target memory.
 - Personalities, including named assignments, tactical preferences and teamwork.
 - Experimental shelter selection and streak-awareness without revealing hidden opponent positions.
-- Optional offline behaviour learning using lightweight GSC-readable profiles.
-- Local analytics, minimap replays, individual decision traces and performance reports.
+- Prelearned behaviour using lightweight GSC-readable profiles, when included in a reviewed release.
+- Optional advanced diagnostics for developers and server operators.
 
 ## Getting started
 
@@ -36,15 +36,13 @@ The in-game menu is opened using Action Slot 2 (default 5). Navigate with WASD a
 
 [Full configuration reference](docs/CONFIGURATION.md) · [Named personalities and Phase 12](tools/telemetry/PHASE12.md)
 
-## Optional learning and analytics
+## Prelearned bots
 
-Telemetry and learning are off by default. Training is performed separately; a trained neural network is not required on the game server. Keep telemetry and player behaviour reports private unless you have appropriate permission to share them.
+Install the runtime ZIP and play. A prelearned release includes aggregate behaviour preferences, not player records or a neural-network checkpoint. No data collection, training, local manager or separate analytics application is required. Telemetry remains disabled by default. The bots still use their navigation and game logic; a learned profile does not magically learn while playing.
 
-- [Bot Warfare Manager (desktop and remote agent preview)](docs/MANAGER-DESKTOP.md)
-- [Telemetry, retention and learning workflow](docs/LEARNING.md)
-- [Live dashboard](tools/telemetry/dashboard/README.md)
-- [Minimap setup](tools/telemetry/MINIMAPS.md)
-- [Decision replay and benchmarking](docs/DIAGNOSTICS.md)
+For dedicated servers, **HiveOps is the planned management interface**. The standalone manager UI is retired. Native HiveOps integration is not yet implemented; server owners can configure bots through the game or server config in the meantime.
+
+Advanced developers can use [private training and evaluation tools](docs/LEARNING.md) and the [headless integration API](docs/MANAGER-INTEGRATIONS.md) from source, independently of the game runtime. Do not publish raw player data, model files, console logs or private workspaces.
 
 ## Development and release
 

@@ -1,6 +1,6 @@
 # Bot Warfare Manager — desktop and remote agent (Phase 15G–15H preview)
 
-This overlay includes the earlier manager core and workflow. The game runtime is unchanged. The desktop is a native Python/Tk application; it is not yet a standalone executable or MSI installer. Python 3.9+ with Tk is required. Linux distributions may package Tk separately (for example python3-tk). PyTorch is optional and only required when training.
+This overlay includes the earlier manager core and workflow. The game runtime is unchanged. The manager opens a local browser interface, styled to match the HiveOps design. Python 3.10+ and a modern browser are required; Tk is no longer needed. The source preview is not an MSI installer. PyTorch is optional and only required when training.
 
 ## Desktop
 
@@ -10,13 +10,31 @@ Windows: double-click `launch-manager.cmd` from the development checkout, or run
 .\.venv\Scripts\python.exe -m manager desktop
 ```
 
-Linux desktop: `sh launch-manager.sh` or `python3 -m manager desktop`.
+Linux desktop: `sh launch-manager.sh` or `python3 -m manager desktop`. The process listens only on an ephemeral loopback port. A random session token is passed in the browser URL fragment and kept in that tab’s session storage. Keep the launch URL private; never expose the port or proxy it publicly. Use Exit manager to stop the process and its analytics child, or Ctrl+C in the terminal (active operations are allowed to finish). Closing the browser tab alone does not stop it.
 
-Choose an existing private manager workspace, register an IW4x directory containing userraw, or create a training-only workspace. Keep manager data outside the game and Git checkout and protect it with account permissions. Setup does not edit the game. The desktop runs the existing CLI locally in background workers, rather than implementing a second installer. Use trusted runtime and policy ZIPs only. Embedded package hashes check consistency, not publisher identity.
+Open **Setup** and choose how to use Bot Warfare:
+- **Register IW4x** for local play or a test server. Select the game directory containing userraw.
+- **Create learning workspace** to import archives and train separately from the game.
+- **Open existing workspace** to reuse your existing manager data.
+- **Connect remotely** for an advanced SSH-forwarded agent.
 
-The Overview tab shows runtime file detection, observed policy, telemetry totals and per-cohort counts. Runtime has install, deploy, preset, and rollback controls. The game must be stopped manually before these operations. The Learning tab imports frozen archives, collects once, trains candidates and packages completed candidates after validation. The Activity tab shows outcomes. Model release requires an explicit click; game deployment is never automatic. Long operations keep the interface responsive but disable further action buttons until completion. Training is foreground-managed by the desktop; closing is blocked until it finishes, and detailed training output remains in the job directory. The desktop does not yet support cancellation, unattended retraining, or automatic game start/stop.
+Keep manager data outside the game and Git checkout and protect it with account permissions. Registration does not edit the game. The desktop uses the existing CLI in background workers. Use trusted runtime and policy ZIPs only; package hashes check consistency, not publisher identity.
 
-Open map analytics from a local workspace: select optional minimaps, optional learned cohorts, and a local port. The existing dashboard starts on localhost and opens in the default browser. Stop Analytics closes the desktop-owned dashboard and removes its temporary archive snapshot. It also closes on normal application exit. The map archive view is frozen until restarted, while optional live log diagnostics retain their existing behavior. Do not reverse proxy these localhost dashboards to the public internet.
+| Page | Purpose |
+| --- | --- |
+| Overview | Runtime detection, observed policy, live captured samples and archive counts |
+| Game settings | Install/update runtime, choose a preset, optionally enable telemetry, deploy a policy ZIP or roll back |
+| Learning | Import archives, train and review candidates, configure optional scheduled learning |
+| Analytics | Start and stop a private localhost map dashboard; download remote human archives |
+| Servers | Read-only fleet status and integration options |
+| Setup | Register, open or switch workspaces; advanced remote connection |
+| Activity | Operation results and troubleshooting details |
+
+Game mutations still require explicit confirmation that the game is stopped, and remote mutations also require a host-local grant. Training and scheduling require an offline workspace. Compatibility is the default preset selection; the displayed selection is not a readback of current game configuration. Leaving the telemetry option unchecked preserves existing telemetry settings. Model release and deployment require explicit operator actions. Long operations disable other action buttons; Exit manager is blocked until they finish. Detailed training output remains in the job directory.
+
+For analytics, select optional minimaps and up to four learned cohorts. Leave the selection blank to compare all if four or fewer exist. Click Open dashboard to open the analytics session in a new browser tab. Stop Analytics closes the child and removes its temporary snapshot, and normal desktop exit does the same. Stop analytics before switching workspaces. The archive view is frozen until restarted. Do not reverse proxy these localhost dashboards to the public internet.
+
+For dedicated servers, HiveOps is the intended central management option once native Bot Warfare integration is ready. The standalone manager remains optional and works independently. IW4MAdmin monitoring is experimental. Neither tool is required to play bots.
 
 ## Remote agent
 
@@ -37,7 +55,7 @@ For Windows, open a PowerShell window and keep the SSH forwarding session open:
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8767:127.0.0.1:8767 ubuntu@YOUR_SERVER
 ```
 
-Verify the SSH server identity using your normal trusted host-key procedure. In the desktop select Remote agent, enter local forwarded port 8767 and the token. You can forward a different local port if necessary. The client always connects to numeric loopback directly and neither follows redirects nor uses proxy settings.
+Verify the SSH server identity using your normal trusted host-key procedure. In Setup, under Advanced: remote agent, enter local forwarded port 8767 and the token, then select Connect remotely. You can forward a different local port if necessary. The client always connects to numeric loopback directly and neither follows redirects nor uses proxy settings.
 
 ### Persistent Linux service
 
@@ -64,7 +82,7 @@ Run the command as the same workspace account that runs the agent. Allowed actio
 
 ### Transfer human archives
 
-The desktop's Download human archives button fetches a private snapshot from the agent into a new local folder. It includes **only the existing human archive files**, not raw console logs or bot archives. The original files and match identities are preserved; the client validates names, inventory and SHA-256 hashes. Remote transfer is bounded to 32 MiB including packaging, with at most 4,000 files; oversized or empty snapshots fail rather than silently truncate. Keep the data private. Switch to your local offline workspace and use Import historical archives with the downloaded folder and cohort human. Repeated historical imports preserve archive identities and deduplicate identical records. This endpoint does not start the collector. Old archives must be imported into the managed workspace (see MANAGER-WORKFLOW.md) before they are accessible.
+The desktop's Download human archives button fetches a private snapshot from the agent into a new local folder. It includes **only the existing human archive files**, not raw console logs or bot archives. The original files and match identities are preserved; the client validates names, inventory and SHA-256 hashes. Remote transfer is bounded to 32 MiB including packaging, with at most 4,000 files; oversized or empty snapshots fail rather than silently truncate. Keep the data private. Switch to your local offline workspace and use Import archives with the downloaded folder and cohort human. Repeated historical imports preserve archive identities and deduplicate identical records. This endpoint does not start the collector. Old archives must be imported into the managed workspace (see MANAGER-WORKFLOW.md) before they are accessible.
 
 ## BM3 pilot
 
@@ -76,6 +94,6 @@ Version 1, loopback or SSH forwarding only. Every request requires Authorization
 
 ## Validation and remaining work
 
-Run `python -m unittest manager.test_manager manager.test_lifecycle manager.test_agent -v` or `python tools/release/check.py --node`. The automated tests use temporary game roots and real localhost HTTP connections, including runtime installation/rollback, authenticated maintenance, expiry, invalid uploads, human archive downloads and local desktop client dispatch. They do not test a live game, a real remote SSH connection, a Windows graphical session, or training with PyTorch. The desktop uses Tk; graphical testing must be done on a machine with a display.
+Run `python -m unittest manager.test_manager manager.test_lifecycle manager.test_agent manager.test_desktop_ui -v` or `python tools/release/check.py --node`. The automated tests use temporary game roots and real localhost HTTP connections, including runtime installation/rollback, authenticated maintenance, expiry, invalid uploads, human archive downloads and local desktop client dispatch. They do not test a live game, a real remote SSH connection, the Windows browser rendering, or training with PyTorch. The local HTTP tests cover authentication, origin and host checks, workspace setup, action gating, asset delivery and shutdown. Browser rendering should be verified on Windows.
 
-HiveOps native integration, IW4MAdmin plugin, desktop packaging/installers, multi-server central management and production hardening remain future phases. No live server or repository remote was changed by preparing this source overlay.
+HiveOps native integration, validation of the experimental IW4MAdmin plugin and desktop packaging/installers, and production hardening remain outstanding. No live server or repository remote was changed by preparing this source overlay.

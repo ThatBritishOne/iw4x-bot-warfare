@@ -80,14 +80,27 @@ init()
 		setdvar( "bots_telemetry", 0 );
 	}
 
+	// A reviewed public bundle opts in on fresh installs only. Explicit settings win.
+	publicPolicy = "";
+	if ( BotBuiltinFileExists( "learned/public_policy.id" ) && BotBuiltinFileExists( "learned/all_all_policy.csv" ) )
+	{
+		publicPolicy = BotBuiltinFileRead( "learned/public_policy.id" );
+		if ( !isdefined( publicPolicy ) )
+			publicPolicy = "";
+	}
 	if ( getdvar( "bots_learned_policy" ) == "" )
-		setdvar( "bots_learned_policy", 0 );
+		setdvar( "bots_learned_policy", publicPolicy != "" );
 	if ( getdvar( "bots_learned_policy_influence" ) == "" )
 		setdvar( "bots_learned_policy_influence", 10 );
 	if ( getdvar( "bots_policy_diag" ) == "" )
 		setdvar( "bots_policy_diag", 0 );
 	if ( getdvar( "bots_policy_id" ) == "" )
-		setdvar( "bots_policy_id", "unlabelled" );
+	{
+		if ( publicPolicy != "" )
+			setdvar( "bots_policy_id", publicPolicy );
+		else
+			setdvar( "bots_policy_id", "unlabelled" );
+	}
 	if ( getdvar( "bots_trace_id" ) == "" )
 		setdvar( "bots_trace_id", 0 ); // opt-in match-local bot telemetry ID
 

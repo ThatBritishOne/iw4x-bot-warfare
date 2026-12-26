@@ -1,10 +1,10 @@
-# Bot Warfare Manager — Phase 15 foundation (experimental)
+# Headless Bot Warfare integration — developer reference
 
-**Desktop and remote agent:** see [Manager desktop](MANAGER-DESKTOP.md).
+**HiveOps and remote agent:** see [integration contract](MANAGER-INTEGRATIONS.md).
 
 **Update:** [Manager workflow](MANAGER-WORKFLOW.md) covers the new service installer, legacy archive imports, offline training jobs, release packaging and local management overview. The foundation descriptions below predate those additions; consult the workflow for current commands.
 
-The ordinary game runtime remains standalone. No Python, service, account or machine learning dependency is required to play. The optional manager is a Python 3.9+ standard-library application built on the existing release and CSV export formats. Its shared local core is intended for the desktop client, HiveOps and IW4MAdmin integrations. This increment is a CLI and a localhost **read-only** status API, not the finished GUI, host agent or admin plugins.
+The ordinary game runtime remains standalone. No Python, service, account or machine learning dependency is required to play. The internal headless tooling uses Python 3.10+ and the existing release and CSV export formats. Its core is intended for HiveOps and IW4MAdmin integrations. No standalone manager UI is distributed.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ python -m manager --data /path/to/private-manager-data collect
 python -m manager --data /path/to/private-manager-data run --interval 60
 ```
 
-`collect` performs a bounded increment and exits; `run` repeats it in the foreground (Ctrl+C stops it). Both require Python only, not PyTorch. Setup does not register a scheduler yet. Use **one** long-running service, or one scheduler calling `collect`, never both for the same data. On Windows, the command can run in a console or a single Scheduled Task under the game account. On Linux a systemd service can use `WorkingDirectory=/path/to/checkout`, `User=<game-account>` and `ExecStart=/usr/bin/python3 -m manager --data /path/to/private-manager-data run`. Keep existing process limits, read access and service UID in mind. Service registration will be added to the installation UI in a later increment.
+`collect` performs a bounded increment and exits; `run` repeats it in the foreground (Ctrl+C stops it). Both require Python only, not PyTorch. Setup does not register a scheduler yet. Use **one** long-running service, or one scheduler calling `collect`, never both for the same data. On Windows, the command can run in a console or a single Scheduled Task under the game account. On Linux a systemd service can use `WorkingDirectory=/path/to/checkout`, `User=<game-account>` and `ExecStart=/usr/bin/python3 -m manager --data /path/to/private-manager-data run`. Keep existing process limits, read access and service UID in mind. See the workflow for optional headless service registration.
 
 The manager reads the log once per batch. It reuses the existing human, baseline/learned and context CSV validators, with archive names compatible with dataset, replay and snapshot tools. It creates:
 
@@ -73,7 +73,7 @@ The initial collection begins at the end of the currently discovered log, so an 
 
 ### Existing ARN / IW4MAdmin installation migration
 
-Do not point this tool at an existing legacy archive directory. Keep `/opt/bw-learning` and all historical human, V2, V3, Phase12, V4 and context cohorts intact. The new manager writes a separate directory. Before switching production, stop and drain old collectors, verify their checkpoints, and start the manager at the new live boundary; by default it skips historical bytes. Do not enable the manager collector simultaneously with the three existing cron jobs. Dashboard automatic discovery across legacy and managed archives is not included yet; for now use the existing dashboard for legacy cohorts and the manager status for the pilot. A legacy import and migration wizard will be built separately.
+Do not point this tool at an existing legacy archive directory. Keep `/opt/bw-learning` and all historical human, V2, V3, Phase12, V4 and context cohorts intact. The new manager writes a separate directory. Before switching production, stop and drain old collectors, verify their checkpoints, and start the manager at the new live boundary; by default it skips historical bytes. Do not enable the manager collector simultaneously with the three existing cron jobs. Dashboard automatic discovery across legacy and managed archives is not included yet; for now use the existing dashboard for legacy cohorts and the manager status for the pilot. See the headless workflow for legacy imports.
 
 ## Local integration API (v1)
 
@@ -87,8 +87,7 @@ The service binds only to IPv4 loopback. It creates a random bearer token in the
 
 - HiveOps: use the same service contract, manage per-server registrations, install trained profiles and display aggregated status/analytics; reuse the HiveOps host agent where appropriate. Need the HiveOps source/API contract before implementing its extension.
 - IW4MAdmin: thin C# adapter using supported plugin interfaces, cancellation-aware bounded async requests, no ML or expensive scans on its event path. No mutation by remote commands until permissions, audit logging, transport authentication and idempotency are implemented. Build/test against the target IW4MAdmin versions.
-- Standalone desktop: [Phase 15G–H preview](MANAGER-DESKTOP.md) uses the same core. Windows packaging without requiring Python, scheduling UI and broader recovery controls remain future work.
-- The [remote agent preview](MANAGER-DESKTOP.md) supports one workspace over SSH forwarding. Future remote API: per-server scoped credentials, TLS or authenticated local IPC, explicit change plans, transaction IDs, approval of disruptive actions, audit trail, retries and bounded jobs. No arbitrary shell execution. Host agents only operate on registered game roots. RCON does not provide a general-purpose filesystem deployment interface.
+- The [remote agent preview](MANAGER-INTEGRATIONS.md) supports one workspace over SSH forwarding. Future remote API: per-server scoped credentials, TLS or authenticated local IPC, explicit change plans, transaction IDs, approval of disruptive actions, audit trail, retries and bounded jobs. No arbitrary shell execution. Host agents only operate on registered game roots. RCON does not provide a general-purpose filesystem deployment interface.
 - Reuse existing training functions (`prepare_training`, `candidate`, `release_candidate`) and dashboard rather than changing model semantics. Keep training separate from live game-server CPU. No automatic live promotion based solely on prediction loss.
 
 ## Validation

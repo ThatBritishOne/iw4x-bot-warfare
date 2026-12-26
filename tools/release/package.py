@@ -1,63 +1,93 @@
-"""Build a portable loose-script runtime ZIP from the checked-out mod."""
+"""Build a portable runtime ZIP, optionally with a reviewed aggregate policy."""
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 
+if __package__:
+    from .public_policy import approved_bundle, PREFIX, MARKER
+else:
+    from public_policy import approved_bundle, PREFIX, MARKER
+
 ROOT=Path(__file__).resolve().parents[2]
+SCRIPTS=('maps/mp/bots/_bot.gsc','maps/mp/bots/_bot_chat.gsc','maps/mp/bots/_bot_internal.gsc',
+         'maps/mp/bots/_bot_script.gsc','maps/mp/bots/_bot_utility.gsc','maps/mp/bots/_menu.gsc',
+         'maps/mp/bots/_wp_editor.gsc','maps/mp/bots/waypoints/_custom_map.gsc',
+         'scripts/mp/bots.gsc','scripts/mp/bots_adapter_iw4x.gsc','scripts/mp/bots_chat.gsc',
+         'scripts/mp/bots_menu.gsc','scripts/mp/bots_wp_editor.gsc')
+DOCS=('CHANGELOG.md','CREDITS.md','docs/INSTALL.md','docs/CONFIGURATION.md',
+      'scriptdata/bot_personalities.example.csv','scriptdata/waypoints/README.md',
+      'config/compatibility.cfg','config/human-like.cfg','config/performance.cfg')
 
 
 def inventory(root):
+    root=Path(root)
     paths=[]
-    for directory, suffix, prefix in [('maps/mp/bots','.gsc','userraw/'),('scripts/mp','.gsc','userraw/'),
-                                      ('scriptdata/waypoints','.csv','userraw/'),('config','.cfg','')]:
-        for p in (root/directory).rglob('*'):
-            if p.is_file() and p.suffix==suffix and not p.is_symlink():
-                if p.resolve().is_relative_to(root.resolve()):
-                    paths.append((p,prefix+p.relative_to(root).as_posix()))
-    for name in ['CHANGELOG.md','CREDITS.md','docs/INSTALL.md','docs/CONFIGURATION.md','docs/LEARNING.md',
-                 'docs/RELEASE.md','docs/DIAGNOSTICS.md','scriptdata/bot_personalities.example.csv',
-                 'tools/telemetry/PHASE12.md','tools/telemetry/DATASET.md','tools/telemetry/MODEL_EXPORT.md',
-                 'tools/telemetry/POLICY_DIAGNOSTICS.md','scriptdata/waypoints/README.md','botwarfare-phase12.example.cfg']:
+    waypoint_list=(root/'tools/release/waypoints.txt').read_text(encoding='ascii').splitlines()
+    if any(not re.fullmatch(r'[a-zA-Z0-9_]+(?:\.gsc)?\.csv', n) for n in waypoint_list):
+        raise ValueError('Unsafe waypoint inventory')
+    for name,prefix in ([(n,'userraw/') for n in SCRIPTS] +
+                        [('scriptdata/waypoints/'+n,'userraw/') for n in waypoint_list] +
+                        [(n,'') for n in DOCS]):
         p=root/name
-        if p.is_file() and not p.is_symlink(): paths.append((p,name))
+        if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root.resolve()):
+            paths.append((p,prefix+name))
     names={n for _,n in paths}
-    if not {'userraw/maps/mp/bots/_bot.gsc','userraw/maps/mp/bots/_bot_internal.gsc',
-            'userraw/scripts/mp/bots.gsc','userraw/scripts/mp/bots_adapter_iw4x.gsc'}<=names:
-        raise ValueError('Missing core scripts')
-    if not any(n.startswith('userraw/scriptdata/waypoints/') for n in names):
+    if not {'userraw/'+n for n in SCRIPTS} <= names:
+        raise ValueError('Missing runtime scripts')
+    if not waypoint_list or not {'userraw/scriptdata/waypoints/'+n for n in waypoint_list} <= names:
         raise ValueError('Missing waypoint CSVs')
+    if len(names)!=len(paths):
+        raise ValueError('Duplicate runtime inventory')
     return sorted(paths,key=lambda item:item[1])
 
 
-def build(output,root=ROOT):
+def build(output,root=ROOT,policy=None,approval=None,public_id=None):
     output=Path(output)
-    if output.exists(): raise FileExistsError(output)
     paths=inventory(root)
-    manifest={}
+    files={n:p.read_bytes() for p,n in paths}
+    if policy is not None:
+        maps={Path(n).name[:-7] for n in files if n.startswith('userraw/scriptdata/waypoints/') and n.endswith('_wp.csv')}
+        profiles=approved_bundle(policy,approval,public_id,maps)
+        files.update({PREFIX+n:raw for n,raw in profiles.items()})
+        files[MARKER]=public_id.encode('ascii')
+        files['config/prelearned.cfg']=(f'// Optional public policy; does not enable telemetry.\n'
+            f'set bots_learned_policy "1"\nset bots_policy_id "{public_id}"\n'
+            'set bots_learned_policy_influence "10"\n').encode('ascii')
+    elif approval or public_id:
+        raise ValueError('Policy approval/version requires a policy bundle')
+    manifest={'format':1,'layout':'loose-userraw','sha256':{n:hashlib.sha256(raw).hexdigest() for n,raw in sorted(files.items())}}
+    if policy is not None:
+        manifest['public_policy']=public_id
+    output.parent.mkdir(parents=True,exist_ok=True)
     def add(z,n,data):
         info=ZipInfo(n,date_time=(1980,1,1,0,0,0))
         info.compress_type=ZIP_DEFLATED; info.external_attr=0o100644<<16
         z.writestr(info,data)
-    try:
-        with ZipFile(output,'x') as z:
-            for p,n in paths:
-                data=p.read_bytes()
-                manifest[n]=hashlib.sha256(data).hexdigest()
-                add(z,n,data)
-            add(z,'manifest.json',json.dumps({'format':1,'layout':'loose-userraw','sha256':manifest},indent=2).encode())
-        with ZipFile(output) as z:
-            assert z.testzip() is None
-            assert all(hashlib.sha256(z.read(n)).hexdigest()==sha for n,sha in manifest.items())
-    except BaseException:
-        output.unlink(missing_ok=True)
-        raise
-    return len(manifest)
+    # Exclusive opening: never unlink a pre-existing output on failure.
+    with output.open('xb') as out:
+        try:
+            with ZipFile(out,'w') as z:
+                for n,raw in sorted(files.items()):
+                    add(z,n,raw)
+                add(z,'manifest.json',json.dumps(manifest,indent=2).encode())
+        except BaseException:
+            out.close()
+            output.unlink(missing_ok=True)
+            raise
+    with ZipFile(output) as z:
+        if z.testzip() is not None or any(hashlib.sha256(z.read(n)).hexdigest()!=sha for n,sha in manifest['sha256'].items()):
+            raise ValueError('Runtime verification failed')
+    return len(files)
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
+    p.add_argument('--policy',type=Path,help='Private release_candidate ZIP; NOT copied into output')
+    p.add_argument('--approve-policy-id',help='Explicit confirmation that this exact internal policy passed live review')
+    p.add_argument('--public-policy-id',help='Non-identifying public version (e.g. v4-beta1)')
     a=p.parse_args()
-    print(f'Packaged {build(a.output)} files: {a.output}')
+    print(f'Packaged {build(a.output,policy=a.policy,approval=a.approve_policy_id,public_id=a.public_policy_id)} files: {a.output}')

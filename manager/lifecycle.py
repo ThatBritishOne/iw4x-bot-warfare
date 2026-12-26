@@ -1,5 +1,6 @@
 """Private archive migration, reproducible training jobs and model releases."""
 import gzip
+import os
 import csv
 import hashlib
 from pathlib import Path
@@ -148,8 +149,13 @@ def job_lock(data):
 
 
 def command(script, *args, log):
+    interpreter=sys.executable
+    if getattr(sys,'frozen',False):
+        interpreter=os.environ.get('BW_TRAINING_PYTHON','')
+        if not interpreter or not Path(interpreter).is_absolute() or not Path(interpreter).is_file():
+            raise ValueError('Set BW_TRAINING_PYTHON to an absolute Python executable with PyTorch installed')
     with log.open('a',encoding='utf-8') as stream:
-        subprocess.run([sys.executable,str(TOOLS/script),*map(str,args)],cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,check=True)
+        subprocess.run([interpreter,str(TOOLS/script),*map(str,args)],cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT,check=True)
 
 
 def train(data, name, reference, reference_data, epochs=40, patience=6, device='auto', threads=2, confirmed=False):
@@ -221,6 +227,21 @@ def summary(data):
                                      key=lambda r:r['created_ns'],reverse=True)[:30]])
 
 
+def analytics_interpreter():
+    """Use the actual Windows Python executable, not the venv redirector.
+
+    The dashboard is stdlib-only. Terminating a venv redirector on Windows
+    can leave its child alive with open snapshot and log handles.
+    Frozen onedir builds must continue dispatching through their own executable.
+    """
+    if sys.platform=='win32' and not getattr(sys,'frozen',False):
+        base=getattr(sys,'_base_executable',None)
+        if not base or not Path(base).is_file():
+            raise ValueError('Cannot locate base Python for Windows dashboard')
+        return base
+    return sys.executable
+
+
 @contextmanager
 def analytics_command(data, cfg, minimaps, port, selected=None):
     """Run existing analytics with a frozen merged view; originals untouched."""
@@ -250,7 +271,7 @@ def analytics_command(data, cfg, minimaps, port, selected=None):
             args+=['--log',collector.log_path(cfg)]
         except ValueError:
             pass
-        yield [sys.executable,str(TOOLS/'dashboard/server.py'),*map(str,args)]
+        yield [analytics_interpreter(),str(TOOLS/'dashboard/server.py'),*map(str,args)]
 
 
 def analytics(data,cfg,minimaps,port,selected=None):

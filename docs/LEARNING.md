@@ -1,4 +1,6 @@
-# Optional machine learning
+# Advanced developer guide: private offline training
+
+Normal players install the prelearned runtime and do not train their own bots. This source-only workflow is for experienced operators who deliberately collect and validate their own data. Keep datasets, checkpoints, split manifests, internal release bundles and raw logs private. See [public release review](RELEASE.md) before sharing any aggregate profile. Even aggregated preferences are not a formal anonymity guarantee.
 
 ## Current policy workflow (V2/V3 and later)
 

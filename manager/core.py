@@ -148,14 +148,33 @@ def runtime_package(package, game):
     for name, raw in content.items():
         if digest(raw)!=manifest['sha256'][name]:
             raise ValueError(f'Hash mismatch: {name}')
+    from tools.release.public_policy import PREFIX, MARKER, PUBLIC_ID, validate
+    public = manifest.get('public_policy')
+    public_files = {n[len(PREFIX):]:raw for n,raw in content.items() if n.startswith(PREFIX) and n!=MARKER}
+    if public is not None:
+        if not isinstance(public,str) or not PUBLIC_ID.fullmatch(public) or content.get(MARKER)!=public.encode('ascii'):
+            raise ValueError('Invalid public policy identity')
+        maps={Path(n).name[:-7] for n in content if n.startswith('userraw/scriptdata/waypoints/') and n.endswith('_wp.csv')}
+        if validate(public_files,maps)!=public_files:
+            raise ValueError('Non-canonical public policy')
+    elif public_files or MARKER in content:
+        raise ValueError('Unlabelled bundled policy')
     files = {}
     for name, raw in content.items():
         if name.startswith('userraw/'):
-            if not RUNTIME.fullmatch(name):
+            if not RUNTIME.fullmatch(name) and not (public is not None and name.startswith(PREFIX)):
                 raise ValueError(f'Unsupported runtime file: {name}')
             if '/waypoints/' in name and safe_path(game,name).exists():
                 continue  # never overwrite custom waypoint files
             files[name] = raw
+    if public is not None:
+        learned=safe_path(game,PREFIX.rstrip('/'))
+        existing=[p for p in learned.glob('*_policy.csv') if p.is_file()]
+        if existing and not safe_path(game,MARKER).is_file():
+            raise ValueError('Existing private policies: use an explicit private deployment instead')
+        for p in existing:
+            if POLICY.fullmatch(p.name) and PREFIX+p.name not in files:
+                files[PREFIX+p.name]=None
     required = {'userraw/maps/mp/bots/_bot.gsc','userraw/maps/mp/bots/_bot_internal.gsc','userraw/scripts/mp/bots.gsc','userraw/scripts/mp/bots_adapter_iw4x.gsc'}
     if not required <= files.keys():
         raise ValueError('Missing runtime files')
@@ -283,6 +302,9 @@ def deploy(data, game, package, influence=10):
     for p in learned.glob('*_policy.csv'):
         if POLICY.fullmatch(p.name) and p.relative_to(game).as_posix() not in files:
             files[p.relative_to(game).as_posix()]=None
+    marker='userraw/scriptdata/learned/public_policy.id'
+    if safe_path(game,marker).exists():
+        files[marker]=None
     name='userraw/botwarfare.cfg'
     cfg=safe_path(game,name)
     files[name]=merge_config(cfg.read_bytes() if cfg.exists() else b'',{

@@ -1,4 +1,4 @@
-"""Desktop-facing clients. No shell evaluation or direct public network connections."""
+"""Headless integration clients. No shell evaluation or direct public network connections."""
 import http.client
 import io
 import tempfile
@@ -141,7 +141,7 @@ class RemoteClient:
 
 
 class AnalyticsSession:
-    """Own a single local dashboard child and its snapshot for desktop lifetime."""
+    """Own a single local dashboard child and its snapshot for private evaluation."""
     def __init__(self,data,minimaps=None,port=8765,selected=None):
         self.stack=ExitStack()
         self.process=None

@@ -1,8 +1,8 @@
-# Manager workflow (Phase 15C–15F preview)
+# Advanced private operator workflow
 
-For the later desktop and remote-agent preview, see [Manager desktop](MANAGER-DESKTOP.md).
+No standalone manager UI is offered. For the headless integration contract, see [HiveOps and remote agent](MANAGER-INTEGRATIONS.md).
 
-This source overlay builds on the Phase 15 foundation. It does not change GSC or the standalone runtime. All commands use the same private manager data directory. The CLI can manage a real game or an offline training workspace. Python 3.9+; PyTorch is required only on the training workstation. Training requires the exact trusted reference model and the dataset used for its training/evaluation; the model weights alone are not enough.
+These commands are for advanced private operators, not normal players. All commands use the same private manager data directory. The CLI can manage a real game or an offline training workspace. Python 3.10+; PyTorch is required only on the training workstation. Training requires the exact trusted reference model and the dataset used for its training/evaluation; the model weights alone are not enough.
 
 ## Existing installation: safe migration
 
@@ -27,7 +27,7 @@ The legacy sources are `/opt/bw-learning/bm3` (human), `bm3-baseline`, `bm3-lear
 
 ## Continuous collection on Linux
 
-Run as a non-root account with read access to the active console and private write access to the manager data. For a Linux desktop or user session:
+Run as a non-root account with read access to the active console and private write access to the manager data. For a Linux user session:
 
 ```sh
 python -m manager --data /path/to/data service plan
@@ -63,13 +63,9 @@ After confirming the candidate passed:
 
 This writes `$Data/releases/v5.zip`. It reuses the existing release gate and validates the package. It never deploys automatically, even if the model passes offline evaluation. Transfer only the release ZIP to the game host. On the game host, stop the game and use the existing `deploy PACKAGE --game-stopped` command. Its backup and rollback workflow remains unchanged. The manager keeps job output, checkpoint and reference hashes, job state, and deployment history. An offline improvement is not proof of in-game improvement.
 
-## Local management interface
+## Internal analytics and API
 
-```powershell
-& $Py -m manager --data $Data serve
-```
-
-Open http://127.0.0.1:8766 and paste the token from the local private `api-token` file. The browser view refreshes every 15 seconds and shows collection status, imported cohort counts, job state/results, package names and deployment transactions. It is read-only and loopback-only, with no credential stored by the page. Do not expose this service through a public reverse proxy. Existing status API stays backward compatible; authenticated GET /api/v1/history is new.
+The authenticated localhost status/history API remains available via `serve` for trusted integrations, but no local manager page is served. Prefer the scoped monitor endpoint for HiveOps. Never expose private logs, tokens or telemetry publicly.
 
 For per-map comparisons including minimaps and the existing before/after reports:
 
@@ -77,8 +73,8 @@ For per-map comparisons including minimaps and the existing before/after reports
 & $Py -m manager --data $Data analytics --minimaps minimaps
 ```
 
-Open http://127.0.0.1:8765. The manager merges a private snapshot of imported and managed archives, deduplicating exact names/hashes, and launches the existing analytics dashboard. If more than four learned cohorts exist, specify up to four `--cohort learned-LABEL` options. The analytics view uses frozen archive copies for reproducibility; restart to refresh. The separate live dashboard is not changed by this release. Archive snapshots are bounded to 512 MiB per cohort and may need additional free disk space. Model metrics/history are available from the manager interface; visual model histories in the old dashboard still use its own arguments.
+Open http://127.0.0.1:8765. The manager merges a private snapshot of imported and managed archives, deduplicating exact names/hashes, and launches the existing analytics dashboard. If more than four learned cohorts exist, specify up to four `--cohort learned-LABEL` options. The analytics view uses frozen archive copies for reproducibility; restart to refresh. The separate live dashboard is not changed by this release. Archive snapshots are bounded to 512 MiB per cohort and may need additional free disk space. Model metrics/history are available from the headless history command; visual model histories in the old dashboard still use its own arguments.
 
 ## What is not yet implemented
 
-Desktop setup, an SSH-forwarded agent and human archive transfer are now available as a preview; see [desktop and remote agent](MANAGER-DESKTOP.md). Windows automatic scheduling, unattended retraining, automatic model promotion, fully unified live analytics, and actual HiveOps/IW4MAdmin plugins remain future work. No live server configuration has been changed. Run `python -m unittest manager.test_manager manager.test_lifecycle -v` or the release checks. PyTorch and real game tests must run on a suitable machine.
+The headless agent supports scoped monitoring and explicit maintenance grants. Native HiveOps integration and validation of the experimental IW4MAdmin adapter remain future work. No standalone desktop application is planned. The developer analytics dashboard is retained for private evaluation. Run `python tools/release/check.py --node` to validate the tooling. PyTorch and real game tests must run on an appropriate machine.

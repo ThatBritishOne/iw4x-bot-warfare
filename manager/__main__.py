@@ -66,12 +66,6 @@ def status_server(data,cfg,port):
             if self.headers.get('Host') not in allowed:
                 self.reply(403,{'error':'invalid host'})
                 return
-            assets={'/':'index.html','/app.js':'app.js','/style.css':'style.css'}
-            if self.path in assets:
-                name=assets[self.path]
-                mime={'html':'text/html','js':'application/javascript','css':'text/css'}[name.split('.')[-1]]
-                self.send_body(200,(Path(__file__).parent/'static'/name).read_bytes(),mime)
-                return
             if not hmac.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+token).encode()):
                 self.reply(401,{'error':'unauthorized'})
             elif self.path in ('/api/v1/status','/api/v1/history'):
@@ -162,7 +156,23 @@ def main(argv=None):
     setup.add_argument('--log',type=Path,help='Optional custom console log path')
     setup.add_argument('--from-start',action='store_true',help='Import existing logs, only when not already archived elsewhere')
     commands.add_parser('status')
-    commands.add_parser('desktop',help='Open the local desktop application')
+    fleet=commands.add_parser('fleet',help='Read-only overview of configured registrations')
+    fleet.add_argument('config',type=Path)
+    schedule=commands.add_parser('schedule',help='Configure optional offline candidate scheduling')
+    sc=schedule.add_subparsers(dest='schedule_action',required=True)
+    configure=sc.add_parser('configure')
+    configure.add_argument('--reference',type=Path,required=True)
+    configure.add_argument('--reference-data',type=Path,required=True)
+    configure.add_argument('--hours',type=int,default=24)
+    configure.add_argument('--minimum',type=int,default=10)
+    configure.add_argument('--epochs',type=int,default=40)
+    configure.add_argument('--patience',type=int,default=6)
+    configure.add_argument('--threads',type=int,default=2)
+    configure.add_argument('--device',choices=('auto','cpu','cuda'),default='auto')
+    configure.add_argument('--offline',action='store_true',required=True)
+    for name in ('status','disable','tick'):sc.add_parser(name)
+    timer=sc.add_parser('timer')
+    timer.add_argument('action',choices=('plan','install','remove','status'))
     agent=commands.add_parser('agent',help='Run the loopback-only remote management agent')
     agent.add_argument('--port',type=int,default=8767)
     arm=commands.add_parser('agent-arm',help='Locally authorise one remote maintenance operation')
@@ -222,11 +232,22 @@ def main(argv=None):
         if args.command=='setup':
             print(json.dumps(core.setup(data,args.game,args.log,args.from_start),indent=2))
             return 0
-        if args.command=='desktop':
-            from .desktop import launch
-            launch(data)
-            return 0
+        if args.command=='fleet':
+            from . import fleet
+            print(json.dumps(fleet.status(args.config),indent=2));return 0
         cfg=core.settings(data)
+        if args.command=='schedule':
+            from . import schedule
+            if args.schedule_action=='timer':
+                from . import timer
+                result=timer.manage(data,args.action)
+            elif args.schedule_action=='tick':result=schedule.tick(data)
+            elif args.schedule_action=='status':result=schedule.view(data)
+            else:
+                with lock(data):
+                    if args.schedule_action=='disable':result=schedule.disable(data)
+                    else:result=schedule.configuration(data,args.reference,args.reference_data,args.hours,args.minimum,args.epochs,args.patience,args.threads,args.device)
+            print(json.dumps(result,indent=2));return 0
         game=Path(cfg['game']) if cfg['game'] else None
         if game is None and args.command in ('install','deploy','configure','rollback','collect','run','service'):
             raise ValueError('This offline workspace does not manage a game installation')

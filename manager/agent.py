@@ -41,8 +41,8 @@ def permission(data):
     return record
 
 
-def token_for(data):
-    path=core.safe_path(data,'agent-token')
+def token_for(data, monitor=False):
+    path=core.safe_path(data,'monitor-token' if monitor else 'agent-token')
     if not path.exists():
         core.atomic(path,(secrets.token_urlsafe(32)+'\n').encode())
     token=path.read_text().strip()
@@ -121,6 +121,7 @@ def create_server(data,cfg,port=8767):
         raise ValueError('Register a game first')
     game=Path(cfg['game'])
     token=token_for(data)
+    monitor_token=token_for(data,monitor=True)
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -148,7 +149,9 @@ def create_server(data,cfg,port=8767):
             if not re.fullmatch(r'(?:127\.0\.0\.1|localhost):[0-9]{1,5}',self.headers.get('Host','')) or self.headers.get('Origin'):
                 self.reply(403,{'error':'loopback host required'})
                 return False
-            if not hmac.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+token).encode()):
+            credential=self.headers.get('Authorization','').encode()
+            expected=monitor_token if self.command=='GET' and self.path=='/api/v1/monitor' else token
+            if not hmac.compare_digest(credential,('Bearer '+expected).encode()):
                 self.reply(401,{'error':'unauthorised'})
                 return False
             return True
@@ -157,7 +160,10 @@ def create_server(data,cfg,port=8767):
             if not self.authorised():
                 return
             try:
-                if self.path=='/api/v1/status':
+                if self.path=='/api/v1/monitor':
+                    s=status(data,cfg)
+                    self.reply(200,dict(format=1,**{k:s.get(k) for k in ('runtime_present','observed_policy','log_age_seconds','totals','cohorts')}))
+                elif self.path=='/api/v1/status':
                     self.reply(200,dict(status=status(data,cfg),maintenance=permission(data),agent_version=1))
                 elif self.path=='/api/v1/human-snapshot':
                     with lock(data):

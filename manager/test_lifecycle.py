@@ -4,7 +4,7 @@ import threading
 import urllib.request
 import urllib.error
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import patch
 from subprocess import CalledProcessError
 from manager import core, collector, lifecycle, service
@@ -91,15 +91,26 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse((self.data/'releases').exists())
         self.assertFalse((self.game/'userraw/botwarfare.cfg').exists())
 
+    @patch('manager.service.ROOT',PurePosixPath('/opt/bot warfare'))
+    @patch('manager.service.sys.executable','/usr/bin/python3')
     def test_service_plan_is_scoped_and_escaped(self):
-        name,body=service.unit(self.data)
+        data=PurePosixPath('/home/game/manager')
+        name,body=service.unit(data)
         self.assertIn('bot-warfare-',name)
         self.assertIn(' -m ',body.replace('"',''))
         self.assertIn(' --data ',body.replace('"',''))
-        self.assertNotEqual(name,service.unit(self.root/'other')[0])
+        self.assertNotEqual(name,service.unit(PurePosixPath('/home/game/other'))[0])
         self.assertEqual(service.quote('hello %a $b'),'"hello %%a $$b"')
         with self.assertRaises(ValueError):
             service.quote('bad\nvalue')
+
+    def test_windows_analytics_uses_real_interpreter(self):
+        base=self.root/'base-python.exe'
+        base.touch()
+        with patch('manager.lifecycle.sys.platform','win32'), patch('manager.lifecycle.sys._base_executable',str(base),create=True), patch('manager.lifecycle.sys.frozen',False,create=True):
+            self.assertEqual(lifecycle.analytics_interpreter(),str(base))
+        with patch('manager.lifecycle.sys.platform','win32'), patch('manager.lifecycle.sys.frozen',True,create=True), patch('manager.lifecycle.sys.executable','manager.exe'):
+            self.assertEqual(lifecycle.analytics_interpreter(),'manager.exe')
 
     def test_analytics_selects_existing_cohorts(self):
         with patch('manager.lifecycle.subprocess.run') as run:
@@ -118,19 +129,24 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(status(root,cfg)['runtime_present'])
         self.assertEqual(main(['--data',str(root),'collect']),1)
 
-    def test_history_requires_token_and_web_assets_are_served(self):
+    def test_history_requires_token_and_no_gui_is_served(self):
         with status_server(self.data,self.cfg,0) as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True)
             worker.start()
             url=f'http://127.0.0.1:{server.server_port}'
             try:
-                with urllib.request.urlopen(url+'/') as r:
-                    self.assertIn(b'Management overview',r.read())
-                    self.assertIn("default-src 'self'",r.headers['Content-Security-Policy'])
+                with self.assertRaises(urllib.error.HTTPError) as exc:
+                    urllib.request.urlopen(url+'/')
+                self.assertEqual(exc.exception.code,401)
                 with self.assertRaises(urllib.error.HTTPError) as exc:
                     urllib.request.urlopen(url+'/api/v1/history')
                 self.assertEqual(exc.exception.code,401)
                 token=(self.data/'api-token').read_text().strip()
+                for asset in ('/','/app.js','/style.css'):
+                    req=urllib.request.Request(url+asset,headers={'Authorization':'Bearer '+token})
+                    with self.assertRaises(urllib.error.HTTPError) as exc:
+                        urllib.request.urlopen(req)
+                    self.assertEqual(exc.exception.code,404)
                 req=urllib.request.Request(url+'/api/v1/history',headers={'Authorization':'Bearer '+token})
                 with urllib.request.urlopen(req) as r:
                     self.assertIn(b'jobs',r.read())
@@ -138,9 +154,12 @@ class LifecycleTests(unittest.TestCase):
                 server.shutdown()
                 worker.join()
 
+    @patch('manager.service.ROOT',PurePosixPath('/opt/bot-warfare'))
+    @patch('manager.service.sys.executable','/usr/bin/python3')
     def test_system_unit_is_non_root(self):
-        _,text=service.unit(self.data,'gameuser')
+        data=PurePosixPath('/home/game/manager')
+        _,text=service.unit(data,'gameuser')
         self.assertIn('User=gameuser',text)
         self.assertIn('WantedBy=multi-user.target',text)
         with self.assertRaises(ValueError):
-            service.unit(self.data,'root')
+            service.unit(data,'root')

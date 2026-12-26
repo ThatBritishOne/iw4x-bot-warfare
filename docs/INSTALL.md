@@ -11,18 +11,19 @@ userraw/
   maps/mp/bots/*.gsc
   scripts/mp/*.gsc
   scriptdata/waypoints/*.csv
+  scriptdata/learned/ (prelearned releases only)
 config/
 docs/
 manifest.json
 ```
 
-Install from source instead: clone the fork and use Python 3.9+ to build the same package:
+Advanced developers can build a runtime-only validation package (without learned profiles) from source using Python 3.10+:
 
 ```sh
 python tools/release/package.py bot-warfare-runtime.zip
 ```
 
-The package builder does not compile GSC or modify the game directory. IW4x loads and compiles the scripts at runtime. The manifest lists SHA-256 hashes for the included files.
+A normal public prelearned release is built separately after private live review; users do not need to build or train anything. The package builder does not compile GSC or modify the game directory. IW4x loads and compiles the scripts at runtime. The manifest lists SHA-256 hashes for the included files.
 
 ## Windows: local private match or LAN
 
@@ -63,8 +64,14 @@ For example, set `bots_manage_fill "6"` and `bots_manage_fill_mode "1"` to maint
 
 ## Upgrade / rollback
 
-Stop the game, verify a backup and deploy only the changed mod-owned files. Keep existing custom waypoints, personalities, profiles, server settings and admin integration. Restart and check for compile or runtime errors, map loading, player joins, bot spawning and gameplay logs.
+Stop the game, verify a backup and deploy only the changed mod-owned files. Keep existing custom waypoints, personalities, server settings and admin integration. Back up existing learned profiles separately. For a public policy upgrade, replace the entire set of old public *_policy.csv files and public_policy.id with the new set; never mix releases or overwrite an existing private policy inadvertently. Restart and check for compile or runtime errors, map loading, player joins, bot spawning and gameplay logs.
 
 If a problem occurs, disable experimental settings, or stop the game and restore the exact previous scripts/configuration. For first-time install remove only the files added by the package (use the manifest and backup to identify them), not the entire userraw directory. Do not copy the old archive over new training data unless deliberately restoring that dataset.
 
-Learning tools are optional and distributed as [source](https://github.com/ThatBritishOne/iw4x-bot-warfare) separately. See [learning workflow](LEARNING.md). No model is silently installed or enabled.
+## Prelearned profiles
+
+When the ZIP contains `userraw/scriptdata/learned/public_policy.id` and the global profile, copy the complete learned folder into the game's userraw/scriptdata on a fresh installation. The public policy defaults to enabled at 10% influence when the settings are unset. Other experimental switches remain off until explicitly configured. Existing explicit DVAR values are respected. The compatibility preset disables learning; to enable it again, merge the supplied `config/prelearned.cfg` into your bot configuration or execute it before loading a match. To disable learning set `bots_learned_policy "0"`. No telemetry is needed.
+
+On dedicated servers, separately copy the learned folder if included and only after reviewing existing profiles. Use the same stopped-game backup/rollback process. After a policy upgrade, update the policy ID using the new prelearned.cfg if an older ID was explicitly configured.
+
+No local manager is required. Advanced private training tools are available in the [source repository](https://github.com/ThatBritishOne/iw4x-bot-warfare), not the runtime ZIP.
