@@ -4,7 +4,8 @@
 
 - Add optional single-bot decision capture, per-profile analytics and matched frame-time checks.
 - Add portable runtime packaging, installation and rollback documentation, configuration presets and cross-platform Python CI.
-- Retire standalone manager UI; keep headless HiveOps integration and private developer tooling.
+- Remove the standalone management application, agent, installers, scheduling and experimental admin adapters. Bot Warfare remains standalone; central management belongs to HiveOps.
+- Add a dedicated-server configuration example and standalone installation instructions.
 - Add allowlisted runtime packaging of reviewed aggregate prelearned profiles, with no training data or checkpoints.
 - Runtime compatibility and performance comparison remain release gates.
 

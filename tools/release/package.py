@@ -19,7 +19,8 @@ SCRIPTS=('maps/mp/bots/_bot.gsc','maps/mp/bots/_bot_chat.gsc','maps/mp/bots/_bot
          'scripts/mp/bots_menu.gsc','scripts/mp/bots_wp_editor.gsc')
 DOCS=('CHANGELOG.md','CREDITS.md','docs/INSTALL.md','docs/CONFIGURATION.md',
       'scriptdata/bot_personalities.example.csv','scriptdata/waypoints/README.md',
-      'config/compatibility.cfg','config/human-like.cfg','config/performance.cfg')
+      'config/compatibility.cfg','config/human-like.cfg','config/performance.cfg',
+      'config/server.example.cfg','config/situational.example.cfg','docs/SITUATIONAL-INTELLIGENCE.md')
 
 
 def inventory(root):

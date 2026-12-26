@@ -2,17 +2,44 @@
 
 Normal players install the prelearned runtime and do not train their own bots. This source-only workflow is for experienced operators who deliberately collect and validate their own data. Keep datasets, checkpoints, split manifests, internal release bundles and raw logs private. See [public release review](RELEASE.md) before sharing any aggregate profile. Even aggregated preferences are not a formal anonymity guarantee.
 
-## Current policy workflow (V2/V3 and later)
+## Getting started with your own private model
+
+This is optional. Only use data you are authorised to collect and process. Use a separate private data directory, not the game installation or Git checkout.
+
+1. Create a Python 3.10+ virtual environment on a development workstation. Install PyTorch for your platform if training a neural model. No PyTorch is installed on the game server.
+2. Enable human telemetry for an explicitly approved collection session: `bots_telemetry 1`, `bots_telemetry_extended 1`, `bots_telemetry_ms 250`. Keep baseline and learned bot records in distinct archive directories. Collect multiple independent matches across the maps and game modes of interest.
+3. Run the collector against the actual console log (see below), then freeze a copy of the human archives before building a dataset.
+4. Train an initial private model and export it. Example commands from the repository root using a private data folder outside the checkout:
+
+```sh
+python tools/telemetry/dataset.py /path/to/frozen-human /path/to/private/dataset-v1
+python tools/telemetry/train_model.py /path/to/private/dataset-v1 /path/to/private/models/v1 --epochs 20
+python tools/telemetry/export_model.py /path/to/private/models/v1/model.pt /path/to/private/dataset-v1 /path/to/private/models/v1/profiles
+```
+
+An initial export may fail if there are too few eligible samples or independent matches. Do not bypass its sample/group requirements. Retain the exact training/evaluation dataset with the reference checkpoint. This initial export is not a public-release candidate; follow the controlled private deployment instructions in [policy export](../tools/telemetry/MODEL_EXPORT.md).
+
+For a subsequent candidate, collect additional human matches and build a new dataset, then:
+
+```sh
+python tools/telemetry/prepare_training.py /path/to/private/dataset-v2 /path/to/private/dataset-v1 /path/to/private/dataset-v2-balanced
+python tools/telemetry/candidate.py /path/to/private/dataset-v2-balanced /path/to/private/models/v1/model.pt /path/to/private/models/v2 --device auto
+python tools/telemetry/release_candidate.py /path/to/private/models/v2 /path/to/private/v2-policy.zip
+```
+
+Review the comparison, exact split provenance and exported profiles. A recommendation only permits a controlled live trial. Compare actual bot gameplay, server cost and stability against the reference before approving a public package. Never distribute the private training bundle, model or dataset.
+
+## Current policy workflow
 
 Use the [dataset guide](../tools/telemetry/DATASET.md), [model exporter](../tools/telemetry/MODEL_EXPORT.md) and [policy diagnostics](../tools/telemetry/POLICY_DIAGNOSTICS.md). Train on human-only samples; keep baseline and model-version cohorts separate. To evaluate a candidate against a previous checkpoint, use a new held-out split via `prepare_training.py`, then `candidate.py` and `release_candidate.py`. The offline recommendation is not a live performance guarantee. Consult each command's `--help`. No checkpoints or training data ship with the runtime. The statistical route/combat pipeline below remains available separately.
 
 ## Telemetry and learning
 
-Telemetry is optional. The offline tools support Python 3.9+ on Windows and Linux without third-party packages.
+Telemetry is optional. The collector and most analysis tools use the Python standard library on Windows and Linux. Use Python 3.10+ for the complete development toolchain; PyTorch is required for neural-network training and Pillow for image conversion/calibration.
 
 ### Player telemetry (schema 1 compatibility)
 
-Disabled by default. Set `bots_telemetry 1` to collect human gameplay samples in the server console; `bots_telemetry_ms` defaults to 1000 and is clamped to 500–5000 ms. Notify players before enabling and restrict access to logs. Use a short retention period. Samples are pseudonymous, not guaranteed anonymous: a map-local connection number links observations. No names, GUIDs, IP addresses or chat are emitted by this collector. Other server logs may contain those details.
+Disabled by default. Set `bots_telemetry 1` to collect human gameplay samples in the server console; `bots_telemetry_ms` defaults to 1000 and is clamped to 500–5000 ms (200–5000 ms with schema 3 enabled). Notify players before enabling and restrict access to logs. Use a short retention period. Samples are pseudonymous, not guaranteed anonymous: a map-local connection number links observations. No names, GUIDs, IP addresses or chat are emitted by this collector. Other server logs may contain those details.
 
 Legacy schema 1 records: `BWTELEMETRY|1|start|map|gametype` and `BWTELEMETRY|1|sample|time_ms|connection_id|x|y|z|vx|vy|vz|stance|weapon_class|recent_fire`. Positions and velocities are integer game units. Recent fire is the existing one-second firing flag, not an exact shot count. No waypoint lookup, traces or inference are performed. Map changes or re-enabling produce a start marker. IDs are map-local and must not be joined across sessions. Export one server log at a time with `python tools/telemetry/export.py input.log output.csv`. Sample collection itself does not change live behaviour. Runtime validation required.
 

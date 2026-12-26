@@ -1,6 +1,0 @@
-{
-  "format": 1,
-  "servers": [
-    {"name": "BM3", "kind": "agent", "port": 8767, "token_file": "/path/to/private/monitor-token"}
-  ]
-}

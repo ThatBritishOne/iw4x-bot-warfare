@@ -6,9 +6,6 @@ from pathlib import Path
 from zipfile import ZipFile
 from package import build, SCRIPTS
 from public_policy import MARKER, PREFIX
-import sys
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
-from manager.core import runtime_package
 
 
 class PackageTests(unittest.TestCase):
@@ -21,10 +18,9 @@ class PackageTests(unittest.TestCase):
                      'config/compatibility.cfg','scriptdata/learned/private_policy.csv',
                      'scriptdata/waypoints/private_wp.csv','config/private.cfg',
                      'maps/mp/bots/private.gsc','minimaps/mp_test.png','.env',
-                     'userraw/server.cfg','models/model.pt','manager/desktop.py']:
+                     'userraw/server.cfg','models/model.pt','obsolete-agent.py']:
             p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('fixture')
         p=self.root/'tools/release/waypoints.txt';p.parent.mkdir(parents=True);p.write_text('mp_test_wp.csv\n')
-        self.game=self.base/'game';(self.game/'userraw').mkdir(parents=True)
 
     def bundle(self, raw=b'BWPOLICY1,2\nrifle,10,20,30,40,50\nall,1,2,3,4,5\n', name='all_all_policy.csv', extra=False, approve=True):
         p=self.base/'candidate.zip'
@@ -59,10 +55,14 @@ class PackageTests(unittest.TestCase):
             self.assertNotIn('release.json',z.namelist())
             self.assertNotIn('suggested.cfg',z.namelist())
             self.assertNotIn(b'private-v4',z.read('manifest.json'))
-        files=runtime_package(out,self.game)
-        self.assertIn(MARKER,files)
-        old=self.game/(PREFIX+'all_all_policy.csv');old.parent.mkdir(parents=True);old.write_bytes(b'private')
-        with self.assertRaises(ValueError):runtime_package(out,self.game)
+            manifest=json.loads(z.read('manifest.json'))
+            self.assertEqual(manifest['public_policy'],'v4-beta1')
+            self.assertEqual(set(z.namelist())-{'manifest.json'},set(manifest['sha256']))
+            self.assertTrue(all(hashlib.sha256(z.read(n)).hexdigest()==digest
+                                for n,digest in manifest['sha256'].items()))
+            self.assertNotIn(b'secret internal example',z.read('config/prelearned.cfg'))
+            self.assertNotIn('bots_telemetry "',z.read('config/prelearned.cfg').decode())
+
 
     def test_public_rejects_unknown_classes_and_entries(self):
         for bundle in (lambda:self.bundle(b'BWPOLICY1,1\nJordan,1,2,3,4,5\n'),

@@ -104,6 +104,7 @@ Desktop.ini
 /telemetry/
 /private/
 /backups/
+# Legacy private workspaces (do not commit after migration)
 /manager-data/
 /manager-*/
 /userraw/

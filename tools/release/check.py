@@ -1,4 +1,4 @@
-"""Portable CI runner: Python stdlib tests and optional ML and JS tests."""
+"""Portable CI runner: Python tooling tests and optional ML and JS tests."""
 import argparse
 import subprocess
 import sys
@@ -16,7 +16,6 @@ def main():
         modules=[f.stem for f in sorted(cwd.glob('test_*.py'))
                  if a.torch or f.stem not in ('test_candidate_torch','test_export_model')]
         subprocess.run([sys.executable,'-m','unittest',*modules],cwd=cwd,check=True)
-    subprocess.run([sys.executable,'-m','unittest','manager.test_manager','manager.test_lifecycle','manager.test_agent','manager.test_phase15'],cwd=ROOT,check=True)
     if a.node:
         subprocess.run(['node','test_dashboard_ui.js'],cwd=ROOT/'tools/telemetry/dashboard',check=True)
 

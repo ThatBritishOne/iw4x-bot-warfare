@@ -23,4 +23,4 @@ Do not pass baseline archives to the legacy route/combat trainers. The
 behaviour dataset builder filters cohorts and the model trainer rejects
 baseline dataset reports. Keep configuration and code revision fixed while
 collecting a baseline; record them separately. Disable baseline collection
-before enabling learned behaviour. No learned-model integration is included.
+before enabling learned behaviour. See [policy integration](MODEL_EXPORT.md) for subsequent controlled learned trials.

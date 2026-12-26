@@ -1,6 +1,6 @@
-# Bot Warfare live learning dashboard
+# Private behaviour evaluation dashboard
 
-A native Python 3.9+ local web service. No PyTorch, Node, database, Docker,
+A developer-only Python 3.9+ diagnostic web service retained for offline evaluation and existing test-server workflows. It is not a supported player-facing management application; future central management and analytics belong in HiveOps. No PyTorch, Node, database, Docker,
 CDN, or pip installation is required at runtime. It reads existing immutable
 gzip telemetry archives in place and does not modify them, change GSC, restart
 the game, alter collectors, or train models.

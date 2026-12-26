@@ -187,14 +187,14 @@ Damage direction can prompt an approximate look direction without granting visib
 - Check compile/runtime logs, map rotation, CPU, memory and BWPERF before wider deployment.
 - Disable `bots_human_perception` to return to legacy targeting if regressions occur.
 
-### Experimental Phase 12 – situational intelligence
+### Situational intelligence
 
 Optional named bot personalities, shelter seeking, streak-aware risk and
 target prioritisation, skill-based perception and additional fairness
 restrictions are available for isolated testing. All new options default to
 off; existing learned policies and telemetry formats remain compatible.
-See [Phase 12 configuration, limitations and test plan](../tools/telemetry/PHASE12.md)
-and [example configuration](../botwarfare-phase12.example.cfg). The independent
+See [situational intelligence and named personalities](SITUATIONAL-INTELLIGENCE.md)
+and [example configuration](../config/situational.example.cfg). The independent
 human context stream supports future training, not automatic online learning.
 
 ## Performance and stability
@@ -229,6 +229,17 @@ Benchmark on a test server before enabling advanced settings. Compare identical 
 
 ## Decision replay
 
-`bots_trace_id` defaults to 0. See [diagnostics](DIAGNOSTICS.md).
+`bots_trace_id` defaults to 0. See [developer diagnostics](https://github.com/ThatBritishOne/iw4x-bot-warfare/blob/improvements/bot-warfare-modernisation/docs/DIAGNOSTICS.md).
 
 `bots_diag_summary "1"` aggregates optional diagnostic events once per report window; turn off for quiet operation.
+
+## Learned behaviour
+
+| DVAR | Default | Purpose |
+| --- | --- | --- |
+| `bots_learned_policy` | 1 if a public marker and global profile are installed; otherwise 0 | Enable aggregate policy preferences |
+| `bots_learned_policy_influence` | 10 | Blend strength between 1–50; 0 or out-of-range values fall back to conventional AI |
+| `bots_policy_id` | Bundled public ID, otherwise unlabelled | Label for optional diagnostics |
+| `bots_policy_diag` | 0 | Optional per-map/minute policy diagnostics |
+
+Policies are loaded once per map. Existing explicit settings take precedence. No telemetry or network service is needed. These preferences do not replace waypoints or directly control aim/firing. A stronger influence does not mean a guaranteed more human-like bot. For the legacy experimental route/combat flags and private collection, use the advanced training guide in the source repository.

@@ -36,7 +36,9 @@ A normal public prelearned release is built separately after private live review
 
 ## Dedicated server: Windows, Linux/Wine, or a hosting panel
 
-Stop the game process using your normal service manager or panel. Copy the same runtime paths relative to the game directory; on Linux preserve filename case. For a newly installed server the package supplies stock waypoint CSVs. For existing servers upgrade the mod's GSC files only, and copy any new waypoints separately after checking your custom ones.
+**HiveOps is entirely optional.** The same installation works with a self-managed server, any compatible hosting panel, IW4MAdmin or no admin tool. No Python, agent, account, network connection to HiveOps or ML framework is required for gameplay. Future HiveOps features are administrative conveniences, not exclusive bot features.
+
+Stop the game process using your normal service manager or panel. Copy the same runtime paths relative to the game directory; on Linux preserve filename case. For a newly installed server the package supplies stock waypoint CSVs. For existing servers, upgrade the mod-owned GSC files and review any new waypoints separately. See the prelearned profile upgrade instructions below before replacing any learned files.
 
 Example from a staged release on Linux:
 
@@ -56,9 +58,17 @@ cp -an "$STAGE/userraw/scriptdata/waypoints/." "$GAME/userraw/scriptdata/waypoin
 
 Use the game service account or correct ownership for your panel. Do not recursively chown unrelated game paths. Keep your existing server configuration, IW4MAdmin log location, RCON settings, rotation, balance scripts and game rules. Review old IWD files for conflicts. Start the server with its normal command; this procedure requires neither Docker nor a new startup wrapper.
 
+### Configure an independent dedicated server
+
+1. With the game stopped, copy `config/server.example.cfg` from the staged runtime to `userraw/botwarfare.cfg` if you do not have a bot configuration already. If you do, merge only the settings you need. Review bot population, difficulty and slot limits.
+2. Add `exec botwarfare.cfg` to your existing server startup configuration **before** map rotation, unless it is already loaded there.
+3. Start the game normally. Check it loads a supported map, bots join, and no script errors occur. For existing IW4MAdmin installations verify its configured game-log path and commands still work.
+
+The sample maintains 12 total players/bots, replacing bots as humans join, and disables optional telemetry. It does not force chat or killstreak restrictions. Adjust these values as desired.
+
 ## Configuration
 
-Copy a desired preset to a separate `userraw/botwarfare.cfg` (or merge individual settings manually). Load it from your existing server config before map rotation, using `exec botwarfare.cfg`. For local play use the console `exec botwarfare.cfg` and restart the match. Begin with compatibility, then try human-like and/or the performance overlay. Compatibility is not a byte-for-byte restoration of the original mod: navigation and other unconditional fixes remain. Presets are examples, not auto-selected modes. Gameplay difficulty and bot count remain operator-controlled.
+Copy a desired preset to a separate `userraw/botwarfare.cfg` (or merge individual settings manually). Load it from your existing server config before map rotation, using `exec botwarfare.cfg`. For local play use the console `exec botwarfare.cfg` and restart the match. For troubleshooting, use compatibility; for experimental perception and tactics try human-like and/or the performance overlay. The compatibility preset explicitly disables the learned policy, so re-enable it separately with the prelearned configuration if desired. Compatibility is not a byte-for-byte restoration of the original mod: navigation and other unconditional fixes remain. Presets are examples, not auto-selected modes. Gameplay difficulty and bot count remain operator-controlled.
 
 For example, set `bots_manage_fill "6"` and `bots_manage_fill_mode "1"` to maintain six bots, if slot capacity permits. To disable bot killstreaks or chat, set `bots_play_killstreak "0"` or `bots_main_chat "0"`. These settings are not forced.
 
@@ -74,4 +84,4 @@ When the ZIP contains `userraw/scriptdata/learned/public_policy.id` and the glob
 
 On dedicated servers, separately copy the learned folder if included and only after reviewing existing profiles. Use the same stopped-game backup/rollback process. After a policy upgrade, update the policy ID using the new prelearned.cfg if an older ID was explicitly configured.
 
-No local manager is required. Advanced private training tools are available in the [source repository](https://github.com/ThatBritishOne/iw4x-bot-warfare), not the runtime ZIP.
+No separate manager is required. HiveOps is a planned optional administrative integration; standalone users retain the same bot functionality. Advanced private training tools are available in the [source repository](https://github.com/ThatBritishOne/iw4x-bot-warfare), not the runtime ZIP.

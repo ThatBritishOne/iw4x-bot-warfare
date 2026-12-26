@@ -1,6 +1,6 @@
-# Phase 11F: offline policy integration
+# Advanced offline policy integration
 
-Experimental, disabled by default. Export only from a human training dataset. Each profile requires 100 eligible samples and two independent match groups. The exporter reports counts if none qualify. Current eligibility: recent fire, grounded, non-prone, 200–500 ms transitions. The speed output is a combat movement proxy, not a measured sprint probability; turning is a conservative cap modifier, ADS a bounded hold-duration modifier. No direct neural inference or firing control. Existing route selection and mandatory stances remain authoritative.
+Experimental developer workflow. Public prelearned packages enable the policy by default only when the packaged marker is present; private trials require explicit configuration. Export only from a human training dataset. Each profile requires 100 eligible samples and two independent match groups. The exporter reports counts if none qualify. Current eligibility: recent fire, grounded, non-prone, 200–500 ms transitions. The speed output is a combat movement proxy, not a measured sprint probability; turning is a conservative cap modifier, ADS a bounded hold-duration modifier. No direct neural inference or firing control. Existing route selection and mandatory stances remain authoritative.
 
 ## Export
 
@@ -29,8 +29,8 @@ set bots_telemetry_baseline 1
 Influence 1–50; 0 or out-of-range falls back. Profiles loaded once per map. Do not change configuration mid-match. Learned telemetry denotes the experimental configuration, not proof of a successful policy lookup. Preserve the exact configuration, profile manifest and server revision with each experiment. Legacy learned flags also classify bot telemetry as experimental. Baseline and learned samples both use 1 Hz nominal sampling. Existing human collection remains separate.
 
 ```
-python3 tools/telemetry/pipeline.py /path/to/console_mp.log /opt/bw-learning/bm3-learned --learned
-python3 tools/telemetry/dataset.py /opt/bw-learning/bm3-learned/archives /opt/bw-learning/learned --cohort learned
+python3 tools/telemetry/pipeline.py /path/to/console_mp.log /path/to/private/learned-cohort --learned
+python3 tools/telemetry/dataset.py /path/to/private/learned-cohort/archives /opt/bw-learning/learned --cohort learned
 ```
 
 Use a separate cron job/output directory, never reuse baseline storage. Copy dataset to PC and render `python tools/telemetry/visualize.py dataset-v2 analytics.html --before baseline --after learned --minimaps minimaps`.

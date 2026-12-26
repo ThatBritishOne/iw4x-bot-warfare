@@ -8,7 +8,7 @@ influence if comparing the scripted changes. Do not mix old and new bot data.
 
 ## Configuration
 
-Use the root `botwarfare-phase12.example.cfg` as a list of settings to merge.
+Use `config/situational.example.cfg` as a list of settings to merge.
 Do not overwrite an existing config. Enable at map start, one feature at a time
 for diagnosis, then together on a test instance.
 
@@ -113,7 +113,7 @@ from these samples. Human skill is not labelled.
 1. Back up all four changed GSC files. Compile with the target IW4x runtime
    and inspect compile/runtime errors. Repo CI parsing is a syntax check,
    not definitive engine compatibility.
-2. Test disabled defaults first; ensure V3 policy and IW4MAdmin still work.
+2. Test disabled defaults first; ensure the existing policy and IW4MAdmin still work.
 3. Assign two existing bot names, check personality diagnostics on spawn,
    death and map change; verify unknown names retain normal assignment.
 4. In an isolated private match with low/high skills and both Cold-Blooded

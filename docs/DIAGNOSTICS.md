@@ -20,7 +20,7 @@ Create the reports folder first. Open the offline HTML locally. Only the newest 
 
 ## Air and streak context
 
-`bots_telemetry_context "1"` enables the separate human context collector documented in [Phase 12](../tools/telemetry/PHASE12.md). Use `context.py` for stratified human roof, stance, ADS and movement summaries. Decision reports provide corresponding **sampled bot** air/roof/hold states, own streak and visible opponent streak. Don't equate these samples with causal improvement. The existing `bots_diag_summary "1"` emits count summaries (including shelter selections) once per reporting window, rather than per event.
+`bots_telemetry_context "1"` enables the separate human context collector documented in [situational intelligence context](../tools/telemetry/PHASE12.md). Use `context.py` for stratified human roof, stance, ADS and movement summaries. Decision reports provide corresponding **sampled bot** air/roof/hold states, own streak and visible opponent streak. Don't equate these samples with causal improvement. The existing `bots_diag_summary "1"` emits count summaries (including shelter selections) once per reporting window, rather than per event.
 
 ## Frame-time capture and screening
 
