@@ -1666,17 +1666,10 @@ target_loop( obj_info )
 			visionDot = 0.95;
 		if ( myFov < visionDot )
 			myFov = visionDot;
-		visionRange = getdvarint( "bots_human_vision_range" );
-		if ( visionRange < 512 )
-			visionRange = 512;
-		if ( visionRange > 15000 )
-			visionRange = 15000;
-		if ( getdvarint( "bots_human_weapon_vision" ) )
-			visionRange = self humanWeaponRange( visionRange );
+		visionRange = self humanEngagementRange( self getcurrentweapon() );
 		if ( awareness )
 		{
 			myFov = max( myFov, min( 0.97, myFov + ( 7 - skill ) * 0.025 ) );
-			visionRange = int( visionRange * ( 72 + skill * 4 ) / 100.0 );
 			if ( gettime() >= self.bot.phase12_attention_next )
 			{
 				self.bot.phase12_attention_next = gettime() + 500;
@@ -2728,6 +2721,14 @@ isInRange( dist, curweap )
 		return true;
 	}
 	
+	// Recheck with the current weapon; a target may have been acquired using a different weapon.
+	if ( getdvarint( "bots_human_perception" ) && isdefined( self.bot.target ) && isdefined( self.bot.target.entity ) && isplayer( self.bot.target.entity ) )
+	{
+		range = self humanEngagementRange( curweap );
+		if ( dist > range * range )
+			return false;
+	}
+
 	if ( ( weapclass == "spread" || self.bot.is_cur_akimbo ) && dist > level.bots_maxshotgundistance )
 	{
 		return false;
@@ -4384,10 +4385,20 @@ humanMemoryTime()
 	return ms;
 }
 
-humanWeaponRange( range )
+/* Share the current weapon and skill range between acquisition and firing. */
+humanEngagementRange( weap )
 {
-	weap = self getcurrentweapon();
-	if ( weap == "none" )
+	range = max( 512, min( 15000, getdvarint( "bots_human_vision_range" ) ) );
+	if ( getdvarint( "bots_human_weapon_vision" ) )
+		range = self humanWeaponRange( range, weap );
+	if ( self phase12Awareness() )
+		range = int( range * ( 72 + ( self phase12Skill() ) * 4 ) / 100.0 );
+	return range;
+}
+
+humanWeaponRange( range, weap )
+{
+	if ( !isdefined( weap ) || weap == "none" )
 		return range;
 	switch ( weaponclass( weap ) )
 	{
@@ -4460,7 +4471,7 @@ phase12PlayerVisible( player, bonePos )
 		return false;
 	eye = self geteye();
 	cone = max( 0, min( 0.95, getdvarfloat( "bots_human_vision_dot" ) ) );
-	range = max( 512, min( 15000, getdvarint( "bots_human_vision_range" ) ) );
+	range = self humanEngagementRange( self getcurrentweapon() );
 	if ( distancesquared( self.origin, player.origin ) > range * range || getConeDot( player.origin, self.origin, self getplayerangles() ) < cone )
 		return false;
 	thermal = issubstr( self getcurrentweapon(), "_thermal_" ) && self playerads() >= 0.9 && !self isemped() && !player _hasperk( "specialty_coldblooded" );

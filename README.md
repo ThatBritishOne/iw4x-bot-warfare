@@ -4,12 +4,12 @@
 
 An enhanced fork of [IW4 Bot Warfare](https://github.com/ineedbots/iw4_bot_warfare) for [IW4x](https://iw4x.io/). Play multiplayer maps with AI-controlled opponents or teammates, with configurable difficulty, tactical behaviour and reviewed prelearned behaviour profiles.
 
-**Status: pre-release beta candidate.** Dedicated-server testing is underway; local, LAN and private-match performance and compatibility are not yet certified. Fresh installations of a prelearned release use its bundled aggregate policy; explicit game settings take precedence. Other experimental gameplay switches remain opt-in. Playing requires no Python, Docker, CUDA, telemetry, account or management application.
+**Status: pre-release beta candidate.** Dedicated-server testing is underway; local, LAN and private-match performance and compatibility are not yet certified. Fresh installations of a prelearned release use its bundled aggregate policy; explicit game settings take precedence. Human perception, fairness and skill-based awareness default to on; other experimental gameplay switches remain opt-in. Playing requires no Python, Docker, CUDA, telemetry, account or management application.
 
 ## What is new
 
 - Bounded navigation and tactical searches, recovery from blocked routes.
-- Optional vision cones, reaction delays, attention limits and short-term target memory.
+- Vision cones, reaction delays, attention limits, weapon-specific engagement ranges and short-term target memory, enabled by default.
 - Personalities, including named assignments, tactical preferences and teamwork.
 - Experimental shelter selection and streak-awareness without revealing hidden opponent positions.
 - Prelearned behaviour using lightweight GSC-readable profiles, when included in a reviewed release.
@@ -29,7 +29,7 @@ See [installation and upgrades](docs/INSTALL.md) for Windows, Linux/Wine, privat
 | Preset | Purpose |
 | --- | --- |
 | [Compatibility](config/compatibility.cfg) | Existing-style gameplay, major experimental switches off |
-| [Human-like](config/human-like.cfg) | Experimental new perception and tactics |
+| [Human-like](config/human-like.cfg) | Default perception plus experimental tactics |
 | [Performance](config/performance.cfg) | Lower awareness frequency and bounded tactical work |
 
 The in-game menu is opened using Action Slot 2 (default 5). Navigate with WASD and select with Jump (Space). Server owners can use DVARs directly.

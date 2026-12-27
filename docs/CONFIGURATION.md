@@ -155,11 +155,13 @@ Encounter biases expire after 15 seconds for kills and 30 seconds for deaths. Te
 
 ### Human perception
 
-Opt in with `set bots_human_perception "1"` before map start. Defaults preserve legacy behaviour when disabled. Ordinary infantry player targeting uses a hard range cap and a forward cone even for previously tracked enemies; damage callbacks no longer grant automatic visibility. Existing smoke, bone visibility and skill checks remain active. Remote-controlled weapons retain their original targeting. Script-directed targets are not subject to the ordinary player scan range/cone checks.
+Human perception, fairness and skill awareness are enabled when their DVARs are unset. Explicit settings (including the compatibility preset) take precedence. Ordinary infantry player targeting uses a hard range cap and a forward cone even for previously tracked enemies; damage callbacks no longer grant automatic visibility. Existing smoke, bone visibility and skill checks remain active. Remote-controlled weapons retain their original targeting. Script-directed player targets must pass the ordinary perception scan when fairness is enabled; non-player script targets retain special handling.
 
 | DVAR | Default | Meaning |
 | --- | --- | --- |
-| `bots_human_perception` | 0 | Enable experimental perception and aim restrictions |
+| `bots_human_perception` | 1 | Enable perception and aim restrictions |
+| `bots_human_fairness` | 1 | Fresh ground-combat visibility checks and restrictions on legacy targeting shortcuts |
+| `bots_skill_awareness` | 1 | Skill-dependent cone, attention, range, reaction and memory |
 | `bots_human_vision_dot` | 0.65 | Minimum forward dot product (about 99 degrees total cone); existing narrower skill/ADS cone remains |
 | `bots_human_vision_range` | 3500 | Maximum ordinary player detection distance in game units (512–15000) |
 | `bots_human_reaction_ms` | 300 | Minimum weighted visible time and target-switch delay, plus 0–150 ms per target; slower skill settings remain |
@@ -173,10 +175,14 @@ With human perception enabled, these additional settings apply:
 
 | DVAR | Default | Effect |
 | --- | --- | --- |
-| `bots_human_weapon_vision` | 1 | Pistols/shotguns use 65% and SMGs 80% of the configured detection cap |
+| `bots_human_weapon_vision` | 1 | Pistols/shotguns use 65% and SMGs 80% of the configured cap; skill scaling further reduces low-skill range. Used for player acquisition and engagement. |
 | `bots_human_partial_visibility` | 1 | Require a visible head or upper torso; ankle-only visibility is insufficient |
 | `bots_human_peripheral` | 1 | Nearby moving enemies outside direct vision may prompt an approximate look direction, not a firing target |
 | `bots_human_memory_ms` | 3000 | Cap lost-target memory (500–5000 ms), preserving shorter skill limits |
+
+At the default 3500-unit cap, ordinary skill-7 infantry limits are 2275 units for pistols, 2800 for SMGs and 3500 for rifles, sniper rifles and other unmodified classes. Lower skills use 76–96% of those limits. Existing shotgun/akimbo firing limits are stricter (500 units); riot shield/melee rules remain separate. Limits are gameplay heuristics rather than ballistic ranges. The current weapon is checked again at engagement, including the fairness fresh-visibility check.
+
+Bots fire via engine input and have skill-based aim offsets that diminish with visible time. This is not a dedicated recoil model: exact engine recoil and the effect of scripted aim corrections need in-game validation.
 
 Damage direction can prompt an approximate look direction without granting visibility. Reacquisition requires fresh visibility time. Human infantry aiming disables velocity prediction and blind after-target firing/grenade selection. Existing approximate sound investigation remains unchanged. Remote and script targeting retain their special handling. Damage direction sign, trace behaviour and gameplay balance require engine validation.
 
@@ -191,8 +197,7 @@ Damage direction can prompt an approximate look direction without granting visib
 
 Optional named bot personalities, shelter seeking, streak-aware risk and
 target prioritisation, skill-based perception and additional fairness
-restrictions are available for isolated testing. All new options default to
-off; existing learned policies and telemetry formats remain compatible.
+restrictions are available. Fairness and skill-based perception default to on; named personalities, shelter, streak behaviour and contextual telemetry remain opt-in. Existing learned policies and telemetry formats remain compatible.
 See [situational intelligence and named personalities](SITUATIONAL-INTELLIGENCE.md)
 and [example configuration](../config/situational.example.cfg). The independent
 human context stream supports future training, not automatic online learning.

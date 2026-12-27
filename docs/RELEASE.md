@@ -10,6 +10,7 @@ Release after validation, not simply when feature development is complete. The p
 - [ ] IW4MAdmin commands, current game log path and chat work.
 - [ ] Match rotation, disconnect/rejoin, bot spawn/death and objectives operate correctly.
 - [ ] Named assignments persist; perception, shelter and streak decisions exercise both low and high difficulty.
+- [ ] Fresh install uses perception/fairness/awareness without configuration; explicit compatibility settings still work. Test occlusion before and after first sight, cover transitions, weapon switches at range boundaries, recoil and sustained firing on the target IW4x build. Distinguish engine bullet penetration from hidden-target tracking.
 - [ ] Disable the optional features and validate the compatibility preset and rollback.
 
 ## Benchmark matrix

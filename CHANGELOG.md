@@ -7,6 +7,8 @@
 - Remove the standalone management application, agent, installers, scheduling and experimental admin adapters. Bot Warfare remains standalone; central management belongs to HiveOps.
 - Add a dedicated-server configuration example and standalone installation instructions.
 - Add allowlisted runtime packaging of reviewed aggregate prelearned profiles, with no training data or checkpoints.
+- Enable human perception, fairness and skill-scaled awareness by default on unset DVARs; preserve explicit compatibility settings.
+- Apply current weapon and skill range limits both during target acquisition and during infantry player engagement.
 - Runtime compatibility and performance comparison remain release gates.
 
 ### Fork development highlights

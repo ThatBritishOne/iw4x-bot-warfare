@@ -1,6 +1,6 @@
 # Phase 12 – Experimental situational intelligence
 
-All seven new switches default to 0. This update does not replace any Phase 11
+At Phase 12 introduction all seven switches defaulted to 0. The beta runtime now defaults fairness and skill awareness to 1 when unset; other switches remain off. This update does not replace any Phase 11
 policy, telemetry schema, dashboard or server config. Keep the V3 cohort
 unchanged until its evaluation is complete. When testing Phase 12, start a
 distinct learned cohort (or separate server) and keep the same model ID and

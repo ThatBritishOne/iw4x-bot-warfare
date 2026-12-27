@@ -1,6 +1,6 @@
 # Situational intelligence and named personalities
 
-These optional settings are experimental and default to off. They are available to all standalone installations, regardless of which server administration tool you use.
+Fairness and skill awareness default to on; the remaining situational settings are experimental and default to off. They are available to all standalone installations, regardless of which server administration tool you use.
 
 ## Configuration
 

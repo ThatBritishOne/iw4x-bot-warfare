@@ -180,7 +180,7 @@ init()
 	}
 	
 	if ( getdvar( "bots_human_perception" ) == "" )
-		setdvar( "bots_human_perception", 0 );
+		setdvar( "bots_human_perception", 1 );
 	
 	if ( getdvar( "bots_human_vision_dot" ) == "" )
 		setdvar( "bots_human_vision_dot", 0.65 );
@@ -527,10 +527,10 @@ init()
 		setdvar( "bots_telemetry_context", 0 );
 
 	if ( getdvar( "bots_human_fairness" ) == "" )
-		setdvar( "bots_human_fairness", 0 );
+		setdvar( "bots_human_fairness", 1 );
 
 	if ( getdvar( "bots_skill_awareness" ) == "" )
-		setdvar( "bots_skill_awareness", 0 );
+		setdvar( "bots_skill_awareness", 1 );
 
 	loadNamedPersonalities();
 	level thread onPlayerConnect();
