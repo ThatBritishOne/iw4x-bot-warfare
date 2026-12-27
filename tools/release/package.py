@@ -87,8 +87,8 @@ def build(output,root=ROOT,policy=None,approval=None,public_id=None):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
-    p.add_argument('--policy',type=Path,help='Private release_candidate ZIP; NOT copied into output')
-    p.add_argument('--approve-policy-id',help='Explicit confirmation that this exact internal policy passed live review')
+    p.add_argument('--policy',type=Path,help='Private reviewed policy ZIP from review_policy.py; NOT copied into output')
+    p.add_argument('--approve-policy-id',help='Explicit confirmation that this exact reviewed policy passed live review')
     p.add_argument('--public-policy-id',help='Non-identifying public version (e.g. v4-beta1)')
     a=p.parse_args()
     print(f'Packaged {build(a.output,policy=a.policy,approval=a.approve_policy_id,public_id=a.public_policy_id)} files: {a.output}')
